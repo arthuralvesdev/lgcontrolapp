@@ -13,7 +13,8 @@ void main() {
   HttpOverrides.global = null;
 
   group('Codebase Static Security Audit Tests', () {
-    test('Verify no hardcoded credentials or passwords in lib/ source files', () {
+    test('Verify no hardcoded credentials or passwords in lib/ source files',
+        () {
       final libDir = Directory('lib');
       expect(libDir.existsSync(), isTrue);
 
@@ -23,9 +24,12 @@ void main() {
           .where((f) => f.path.endsWith('.dart'));
 
       final suspiciousPatterns = [
-        RegExp(r'password\s*[:=]\s*["\x27][^"\x27]{4,}["\x27]', caseSensitive: false),
-        RegExp(r'api_?key\s*[:=]\s*["\x27][a-zA-Z0-9_\-]{16,}["\x27]', caseSensitive: false),
-        RegExp(r'client_?secret\s*[:=]\s*["\x27][^"\x27]{8,}["\x27]', caseSensitive: false),
+        RegExp(r'password\s*[:=]\s*["\x27][^"\x27]{4,}["\x27]',
+            caseSensitive: false),
+        RegExp(r'api_?key\s*[:=]\s*["\x27][a-zA-Z0-9_\-]{16,}["\x27]',
+            caseSensitive: false),
+        RegExp(r'client_?secret\s*[:=]\s*["\x27][^"\x27]{8,}["\x27]',
+            caseSensitive: false),
         RegExp(r'bearer\s+[a-zA-Z0-9_\-\.]{20,}', caseSensitive: false),
       ];
 
@@ -43,7 +47,9 @@ void main() {
       }
     });
 
-    test('Verify core connectivity services do not hardcode default production TV IPs', () {
+    test(
+        'Verify core connectivity services do not hardcode default production TV IPs',
+        () {
       final coreFiles = [
         File('lib/services/webos_client.dart'),
         File('lib/core/tv_client.dart'),
@@ -59,13 +65,16 @@ void main() {
         expect(
           matches.isEmpty,
           isTrue,
-          reason: 'Hardcoded IP found in production connectivity service ${file.path}: '
+          reason:
+              'Hardcoded IP found in production connectivity service ${file.path}: '
               '${matches.map((m) => m.group(0)).toList()}',
         );
       }
     });
 
-    test('Verify client tokens and cert pins are loaded from storage, not hardcoded constants', () {
+    test(
+        'Verify client tokens and cert pins are loaded from storage, not hardcoded constants',
+        () {
       final clientFile = File('lib/services/webos_client.dart');
       final content = clientFile.readAsStringSync();
 
@@ -75,7 +84,8 @@ void main() {
 
       // Ensure no hardcoded client keys in webos_client.dart
       expect(
-        content.contains(RegExp(r'_clientKey\s*=\s*["\x27][a-f0-9]{16,}["\x27]')),
+        content
+            .contains(RegExp(r'_clientKey\s*=\s*["\x27][a-f0-9]{16,}["\x27]')),
         isFalse,
       );
     });
@@ -122,7 +132,9 @@ void main() {
       expect(SsdpDiscoveryService.isPrivateIPv4('203.0.113.1'), isFalse);
     });
 
-    test('TOFU Policy: Connects securely on first-use and pins leaf certificate digest', () async {
+    test(
+        'TOFU Policy: Connects securely on first-use and pins leaf certificate digest',
+        () async {
       await server.start(useTls: true);
 
       final storage = DeviceStorage();
@@ -148,7 +160,9 @@ void main() {
       client.dispose();
     });
 
-    test('TOFU Policy: Matching pinned certificate digest succeeds reconnection', () async {
+    test(
+        'TOFU Policy: Matching pinned certificate digest succeeds reconnection',
+        () async {
       await server.start(useTls: true);
 
       final storage = DeviceStorage();
@@ -183,13 +197,16 @@ void main() {
       client2.dispose();
     });
 
-    test('TOFU Policy: Mismatched certificate fingerprint immediately aborts TLS connection (Spoofing Protection)', () async {
+    test(
+        'TOFU Policy: Mismatched certificate fingerprint immediately aborts TLS connection (Spoofing Protection)',
+        () async {
       await server.start(useTls: true);
 
       final storage = DeviceStorage();
 
       // Store a rogue/tampered certificate fingerprint
-      const tamperedFingerprint = '0000111122223333444455556666777788889999aaaabbbbccccddddeeeeffff';
+      const tamperedFingerprint =
+          '0000111122223333444455556666777788889999aaaabbbbccccddddeeeeffff';
       await storage.saveCertFingerprint('127.0.0.1', tamperedFingerprint);
 
       final client = WebOsClient(
@@ -214,13 +231,15 @@ void main() {
       // Empty string
       expect(
         Sha256.digest(const []),
-        equals('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'),
+        equals(
+            'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'),
       );
 
       // 'abc'
       expect(
         Sha256.digest('abc'.codeUnits),
-        equals('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'),
+        equals(
+            'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'),
       );
     });
   });

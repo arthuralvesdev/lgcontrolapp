@@ -134,7 +134,8 @@ void main() {
       mockClient.dispose();
     });
 
-    testWidgets('Transitions across disconnected, discovering, connecting, prompt, connected',
+    testWidgets(
+        'Transitions across disconnected, discovering, connecting, prompt, connected',
         (WidgetTester tester) async {
       var discoveryOpened = false;
 
@@ -171,7 +172,8 @@ void main() {
       await tester.pump();
       expect(find.text('Pairing prompt on TV screen'), findsOneWidget);
       expect(
-        find.text('Please accept the pairing prompt displayed on your TV screen.'),
+        find.text(
+            'Please accept the pairing prompt displayed on your TV screen.'),
         findsOneWidget,
       );
 
@@ -228,7 +230,8 @@ void main() {
       mockClient.dispose();
     });
 
-    testWidgets('VolumeControlsWidget renders and reacts to VOL +, VOL -, and MUTE',
+    testWidgets(
+        'VolumeControlsWidget renders and reacts to VOL +, VOL -, and MUTE',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         wrapWithTheme(
@@ -270,7 +273,8 @@ void main() {
       expect(controller.isMuted, isFalse);
     });
 
-    testWidgets('QuickActionsWidget renders BACK, HOME, MENU, EXIT, INFO and triggers controller',
+    testWidgets(
+        'QuickActionsWidget renders BACK, HOME, MENU, EXIT, INFO and triggers controller',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         wrapWithTheme(
@@ -311,7 +315,8 @@ void main() {
       expect(mockClient.sentKeys, contains(TvKey.info));
     });
 
-    testWidgets('Full RemoteScreen renders top-to-bottom remote control interface',
+    testWidgets(
+        'Full RemoteScreen renders top-to-bottom remote control interface',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;

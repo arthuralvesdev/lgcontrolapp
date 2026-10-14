@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'client/mock_tv_client.dart';
+import 'client/webos_tv_client.dart';
 import 'controllers/tv_remote_controller.dart';
 import 'theme/app_theme.dart';
 import 'ui/remote_screen.dart';
@@ -18,8 +18,8 @@ void main() async {
     ),
   );
 
-  // Default client and reactive controller
-  final client = MockTvClient();
+  // Production WebOS client for LG webOS TV communication
+  final client = WebOsTvClient();
   final controller = DefaultTvRemoteController(client: client);
 
   runApp(LgRemoteApp(controller: controller));

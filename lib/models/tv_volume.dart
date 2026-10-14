@@ -34,11 +34,11 @@ class TvVolume {
   }
 
   Map<String, dynamic> toJson() => {
-    'volume': volume,
-    'isMuted': isMuted,
-    'maxVolume': maxVolume,
-    'soundOutput': soundOutput,
-  };
+        'volume': volume,
+        'isMuted': isMuted,
+        'maxVolume': maxVolume,
+        'soundOutput': soundOutput,
+      };
 
   factory TvVolume.fromJson(Map<String, dynamic> json) {
     // webOS audio/getVolume response format:

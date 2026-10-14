@@ -21,7 +21,9 @@ void main() {
   });
 
   group('WebOsClient Pairing & Reconnection Flow Tests', () {
-    test('Initial pairing flow: prompts user and receives registered clientKey token', () async {
+    test(
+        'Initial pairing flow: prompts user and receives registered clientKey token',
+        () async {
       await server.start();
 
       final client = WebOsClient(
@@ -50,14 +52,17 @@ void main() {
 
       // Verify registration envelope sent to server
       expect(server.receivedRegistrations, isNotEmpty);
-      expect(server.receivedRegistrations.first['pairingType'], equals('PROMPT'));
+      expect(
+          server.receivedRegistrations.first['pairingType'], equals('PROMPT'));
 
       await sub.cancel();
       await client.disconnect();
       client.dispose();
     });
 
-    test('Reconnection flow: reconnects instantly with stored clientKey without prompt', () async {
+    test(
+        'Reconnection flow: reconnects instantly with stored clientKey without prompt',
+        () async {
       server.validClientKey = 'pre_shared_secret_key_999';
       await server.start();
 
@@ -85,7 +90,9 @@ void main() {
       client.dispose();
     });
 
-    test('Pairing rejection: server rejects pairing and client handles error gracefully', () async {
+    test(
+        'Pairing rejection: server rejects pairing and client handles error gracefully',
+        () async {
       server.rejectPairing = true;
       await server.start();
 
@@ -151,7 +158,9 @@ void main() {
   });
 
   group('WebOsClient D-Pad Navigation & Volume Controls Tests', () {
-    test('D-Pad navigation and pointer controls interact with server pointer socket', () async {
+    test(
+        'D-Pad navigation and pointer controls interact with server pointer socket',
+        () async {
       await server.start();
 
       final client = WebOsClient(
@@ -207,7 +216,8 @@ void main() {
       client.dispose();
     });
 
-    test('Audio volume, mute, and media controls execute SSAP endpoints', () async {
+    test('Audio volume, mute, and media controls execute SSAP endpoints',
+        () async {
       await server.start();
 
       final client = WebOsClient(
@@ -254,7 +264,9 @@ void main() {
       client.dispose();
     });
 
-    test('Text insertion and virtual keyboard operations execute SSAP endpoints', () async {
+    test(
+        'Text insertion and virtual keyboard operations execute SSAP endpoints',
+        () async {
       await server.start();
 
       final client = WebOsClient(
@@ -312,7 +324,8 @@ void main() {
   });
 
   group('WebOsClient Timeout & Network Disconnection Handling Tests', () {
-    test('Network timeout on SSAP request triggers TimeoutException cleanly', () async {
+    test('Network timeout on SSAP request triggers TimeoutException cleanly',
+        () async {
       server.simulateTimeout = true;
       await server.start();
 
@@ -324,14 +337,17 @@ void main() {
 
       // Connection timeout when server does not respond
       expect(
-        () async => await client.connect('127.0.0.1').timeout(const Duration(milliseconds: 200)),
+        () async => await client
+            .connect('127.0.0.1')
+            .timeout(const Duration(milliseconds: 200)),
         throwsA(isA<TimeoutException>()),
       );
 
       client.dispose();
     });
 
-    test('Abrupt server disconnection transitions client state to disconnected', () async {
+    test('Abrupt server disconnection transitions client state to disconnected',
+        () async {
       await server.start();
 
       final client = WebOsClient(
@@ -382,7 +398,9 @@ void main() {
   });
 
   group('WebOsClient TLS WSS Self-Signed TOFU Tests', () {
-    test('Connects over secure WebSocket (WSS) with self-signed certificate on localhost', () async {
+    test(
+        'Connects over secure WebSocket (WSS) with self-signed certificate on localhost',
+        () async {
       await server.start(useTls: true);
 
       final client = WebOsClient(

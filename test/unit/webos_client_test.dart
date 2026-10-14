@@ -8,7 +8,8 @@ import 'package:lg_remote_control/services/webos_client.dart';
 
 void main() {
   group('WebOsClient Protocol & Framing Tests', () {
-    test('createRegistrationPayload builds standard manifest and permissions', () {
+    test('createRegistrationPayload builds standard manifest and permissions',
+        () {
       final payloadWithoutKey = WebOsConstants.createRegistrationPayload();
       expect(payloadWithoutKey['pairingType'], 'PROMPT');
       expect(payloadWithoutKey['forcePairing'], isFalse);
@@ -34,7 +35,8 @@ void main() {
       expect(payloadWithKey['client-key'], 'my_saved_key_123');
     });
 
-    test('RemoteButton wireCommand formats pointer text protocol accurately', () {
+    test('RemoteButton wireCommand formats pointer text protocol accurately',
+        () {
       expect(
         RemoteButton.up.wireCommand,
         'type:button\nname:UP\n\n',
@@ -88,12 +90,15 @@ void main() {
       client.dispose();
     });
 
-    test('WebOsClient throws StateError when sending commands while disconnected', () {
+    test(
+        'WebOsClient throws StateError when sending commands while disconnected',
+        () {
       final client = WebOsClient();
       expect(() => client.sendButton(RemoteButton.up), throwsStateError);
       expect(() => client.clickPointer(), throwsStateError);
       expect(() => client.request('ssap://audio/getVolume'), throwsStateError);
-      expect(() => client.subscribe('ssap://audio/getVolume'), throwsStateError);
+      expect(
+          () => client.subscribe('ssap://audio/getVolume'), throwsStateError);
       client.dispose();
     });
   });

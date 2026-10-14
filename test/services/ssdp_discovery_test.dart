@@ -30,7 +30,8 @@ void main() {
   });
 
   group('SsdpDiscoveryService Response Header Parsing Tests', () {
-    test('parseSsdpResponse extracts standard HTTP headers into lowercase map', () {
+    test('parseSsdpResponse extracts standard HTTP headers into lowercase map',
+        () {
       const sampleResponse = 'HTTP/1.1 200 OK\r\n'
           'CACHE-CONTROL: max-age=1800\r\n'
           'DATE: Wed, 14 Oct 2026 12:00:00 GMT\r\n'
@@ -43,8 +44,10 @@ void main() {
 
       final headers = SsdpDiscoveryService.parseSsdpResponse(sampleResponse);
 
-      expect(headers['LOCATION'], equals('http://192.168.1.19:1537/roap/api/device.xml'));
-      expect(headers['ST'], equals('urn:lge-com:service:webos-second-screen:1'));
+      expect(headers['LOCATION'],
+          equals('http://192.168.1.19:1537/roap/api/device.xml'));
+      expect(
+          headers['ST'], equals('urn:lge-com:service:webos-second-screen:1'));
       expect(headers['CACHE-CONTROL'], equals('max-age=1800'));
       expect(headers['SERVER'], contains('Linux/3.10.0'));
       expect(headers['USN'], contains('uuid:12345678-abcd-ef01'));
@@ -59,13 +62,16 @@ void main() {
       final headers = SsdpDiscoveryService.parseSsdpResponse(lfResponse);
 
       expect(headers['LOCATION'], equals('http://10.0.0.50:8080/device.xml'));
-      expect(headers['ST'], equals('urn:schemas-upnp-org:device:MediaRenderer:1'));
+      expect(
+          headers['ST'], equals('urn:schemas-upnp-org:device:MediaRenderer:1'));
       expect(headers['EXT'], equals(''));
     });
   });
 
   group('SsdpDiscoveryService Device XML Parsing Tests', () {
-    test('parseDeviceXml extracts friendlyName, modelName, and UDN from LG device.xml', () {
+    test(
+        'parseDeviceXml extracts friendlyName, modelName, and UDN from LG device.xml',
+        () {
       const sampleXml = '''<?xml version="1.0" encoding="UTF-8"?>
 <root xmlns="urn:schemas-upnp-org:device-1-0">
   <specVersion>
@@ -91,7 +97,8 @@ void main() {
     });
 
     test('parseDeviceXml falls back gracefully when XML tags are missing', () {
-      const minimalXml = '<root><device><friendlyName>Living Room TV</friendlyName></device></root>';
+      const minimalXml =
+          '<root><device><friendlyName>Living Room TV</friendlyName></device></root>';
       final info = SsdpDiscoveryService.parseDeviceXml(minimalXml);
 
       expect(info['friendlyName'], equals('Living Room TV'));
@@ -125,8 +132,10 @@ void main() {
       // Public DNS / WAN addresses
       expect(SsdpDiscoveryService.isPrivateIPv4('8.8.8.8'), isFalse);
       expect(SsdpDiscoveryService.isPrivateIPv4('1.1.1.1'), isFalse);
-      expect(SsdpDiscoveryService.isPrivateIPv4('172.32.0.1'), isFalse); // outside 172.16 - 172.31
-      expect(SsdpDiscoveryService.isPrivateIPv4('192.169.1.1'), isFalse); // outside 192.168
+      expect(SsdpDiscoveryService.isPrivateIPv4('172.32.0.1'),
+          isFalse); // outside 172.16 - 172.31
+      expect(SsdpDiscoveryService.isPrivateIPv4('192.169.1.1'),
+          isFalse); // outside 192.168
       expect(SsdpDiscoveryService.isPrivateIPv4('203.0.113.195'), isFalse);
       expect(SsdpDiscoveryService.isPrivateIPv4('not_an_ip'), isFalse);
       expect(SsdpDiscoveryService.isPrivateIPv4(''), isFalse);

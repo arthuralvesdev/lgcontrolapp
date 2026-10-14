@@ -75,7 +75,8 @@ class SsdpDiscoveryService {
     final result = <String, String>{};
 
     String? extractTag(String tag) {
-      final reg = RegExp('<$tag>(.*?)</$tag>', caseSensitive: false, dotAll: true);
+      final reg =
+          RegExp('<$tag>(.*?)</$tag>', caseSensitive: false, dotAll: true);
       final match = reg.firstMatch(xmlContent);
       return match?.group(1)?.trim();
     }
@@ -183,15 +184,17 @@ class SsdpDiscoveryService {
                     req.followRedirects = false; // Prevent SSDP reflection
                     req.maxRedirects = 0;
                     final resp = await req.close().timeout(
-                      const Duration(seconds: 3),
-                    );
+                          const Duration(seconds: 3),
+                        );
 
                     if (resp.statusCode == 200) {
                       final xml = await resp.transform(utf8.decoder).join();
                       final meta = parseDeviceXml(xml);
                       tv = tv.copyWith(
                         name: meta['friendlyName'] ?? tv.name,
-                        model: meta['modelName'] ?? meta['modelNumber'] ?? tv.model,
+                        model: meta['modelName'] ??
+                            meta['modelNumber'] ??
+                            tv.model,
                         uuid: meta['udn'] ?? tv.uuid,
                       );
                     }
@@ -235,7 +238,8 @@ class SsdpDiscoveryService {
     String searchTarget = WebOsConstants.ssdpSearchTarget,
   }) async {
     final list = <DiscoveredTv>[];
-    await for (final tv in discover(timeout: timeout, searchTarget: searchTarget)) {
+    await for (final tv
+        in discover(timeout: timeout, searchTarget: searchTarget)) {
       list.add(tv);
     }
     return list;

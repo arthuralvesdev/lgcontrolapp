@@ -22,8 +22,7 @@ void main() {
     });
 
     test('parseSsdpResponse extracts HTTP headers correctly', () {
-      const rawResponse =
-          'HTTP/1.1 200 OK\r\n'
+      const rawResponse = 'HTTP/1.1 200 OK\r\n'
           'CACHE-CONTROL: max-age=1800\r\n'
           'EXT:\r\n'
           'LOCATION: http://192.168.1.19:1537/roap/api/device.xml\r\n'

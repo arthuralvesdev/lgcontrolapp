@@ -19,7 +19,8 @@ void main() {
       expect(bytes, equals([0x64, 0xcb, 0xe9, 0x04, 0xbd, 0x44]));
     });
 
-    test('Throws FormatException on invalid length or malformed characters', () {
+    test('Throws FormatException on invalid length or malformed characters',
+        () {
       expect(
         () => WakeOnLanService.parseMacAddress('64:cb:e9:04:bd'),
         throwsFormatException,
@@ -49,7 +50,8 @@ void main() {
       }
     });
 
-    test('Magic packet contains exactly 16 repetitions of target MAC address', () {
+    test('Magic packet contains exactly 16 repetitions of target MAC address',
+        () {
       const macStr = '64:cb:e9:04:bd:44';
       final macBytes = WakeOnLanService.parseMacAddress(macStr);
       final packet = WakeOnLanService.createMagicPacket(macStr);
@@ -66,17 +68,22 @@ void main() {
       }
     });
 
-    test('Matches exact byte-for-byte hex specification from docs/protocol_webos.md', () {
+    test(
+        'Matches exact byte-for-byte hex specification from docs/protocol_webos.md',
+        () {
       final packet = WakeOnLanService.createMagicPacket('64:cb:e9:04:bd:44');
 
       // Sync stream: 6x 0xFF
-      expect(packet.sublist(0, 6), equals([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]));
+      expect(
+          packet.sublist(0, 6), equals([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]));
 
       // 1st repetition
-      expect(packet.sublist(6, 12), equals([0x64, 0xcb, 0xe9, 0x04, 0xbd, 0x44]));
+      expect(
+          packet.sublist(6, 12), equals([0x64, 0xcb, 0xe9, 0x04, 0xbd, 0x44]));
 
       // 16th (last) repetition: offset 6 + (15 * 6) = 96 to 102
-      expect(packet.sublist(96, 102), equals([0x64, 0xcb, 0xe9, 0x04, 0xbd, 0x44]));
+      expect(packet.sublist(96, 102),
+          equals([0x64, 0xcb, 0xe9, 0x04, 0xbd, 0x44]));
     });
 
     test('wake executes without unhandled exceptions over loopback', () async {

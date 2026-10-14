@@ -191,11 +191,13 @@ class MockTvServer {
   void rejectPendingPairing({String? id}) {
     if (id != null && _pendingPairings.containsKey(id)) {
       final pending = _pendingPairings.remove(id)!;
-      _sendError(pending.socket, pending.id, '403 Forbidden: User rejected pairing');
+      _sendError(
+          pending.socket, pending.id, '403 Forbidden: User rejected pairing');
     } else if (_pendingPairings.isNotEmpty) {
       final firstKey = _pendingPairings.keys.first;
       final pending = _pendingPairings.remove(firstKey)!;
-      _sendError(pending.socket, pending.id, '403 Forbidden: User rejected pairing');
+      _sendError(
+          pending.socket, pending.id, '403 Forbidden: User rejected pairing');
     }
   }
 
@@ -299,7 +301,8 @@ class MockTvServer {
     }
   }
 
-  void _handleRegister(WebSocket socket, String id, Map<String, dynamic> payload) {
+  void _handleRegister(
+      WebSocket socket, String id, Map<String, dynamic> payload) {
     receivedRegistrations.add(payload);
 
     if (rejectPairing) {
@@ -340,7 +343,8 @@ class MockTvServer {
     }
   }
 
-  void _sendRegisteredResponse(WebSocket socket, String id, {String? clientKey}) {
+  void _sendRegisteredResponse(WebSocket socket, String id,
+      {String? clientKey}) {
     _sendJson(socket, {
       'type': 'registered',
       'id': id,
@@ -436,7 +440,8 @@ class MockTvServer {
         launchedAppIds.add(appId);
         foregroundApp = appId;
         _notifyAppSubscribers();
-        _sendSuccess(socket, id, {'sessionId': 'sess_1', 'processId': 'proc_1'});
+        _sendSuccess(
+            socket, id, {'sessionId': 'sess_1', 'processId': 'proc_1'});
         break;
 
       case 'ssap://system.launcher/close':
@@ -503,7 +508,8 @@ class MockTvServer {
     } else if (uri == 'ssap://com.webos.service.tvpower/power/getPowerState') {
       _powerSubscriptions[id] = socket;
       _sendSuccess(socket, id, {'state': powerState});
-    } else if (uri == 'ssap://com.webos.applicationManager/getForegroundAppInfo') {
+    } else if (uri ==
+        'ssap://com.webos.applicationManager/getForegroundAppInfo') {
       _appSubscriptions[id] = socket;
       _sendSuccess(socket, id, {'appId': foregroundApp});
     } else {
@@ -571,7 +577,8 @@ class MockTvServer {
       for (final line in lines) {
         final colon = line.indexOf(':');
         if (colon > 0) {
-          map[line.substring(0, colon).trim()] = line.substring(colon + 1).trim();
+          map[line.substring(0, colon).trim()] =
+              line.substring(colon + 1).trim();
         }
       }
 

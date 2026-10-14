@@ -68,7 +68,8 @@ void main() {
       await client.sendButton(RemoteButton.enter);
       await client.sendButtonByName('BACK');
 
-      expect(client.sentButtons, [RemoteButton.up, RemoteButton.enter, RemoteButton.back]);
+      expect(client.sentButtons,
+          [RemoteButton.up, RemoteButton.enter, RemoteButton.back]);
       expect(client.sentButtonNames, ['UP', 'ENTER', 'BACK']);
     });
 
@@ -89,7 +90,8 @@ void main() {
       expect(client.sentScrolls, [(dx: 0, dy: 15)]);
     });
 
-    test('Clean Home Navigation closes 3rd party user apps before sending HOME', () async {
+    test('Clean Home Navigation closes 3rd party user apps before sending HOME',
+        () async {
       await client.connect('192.168.1.19');
 
       // Launch Netflix (a 3rd party user app)
@@ -105,7 +107,8 @@ void main() {
       expect(await client.getForegroundApp(), 'com.webos.app.home');
     });
 
-    test('Clean Home Navigation does NOT close system apps or HDMI inputs', () async {
+    test('Clean Home Navigation does NOT close system apps or HDMI inputs',
+        () async {
       await client.connect('192.168.1.19');
 
       // Switch to HDMI 1 (com.webos.app.hdmi1)

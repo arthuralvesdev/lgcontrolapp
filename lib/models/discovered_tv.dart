@@ -61,28 +61,28 @@ class DiscoveredTv {
   }
 
   Map<String, dynamic> toJson() => {
-    'host': host,
-    'port': port,
-    'name': name,
-    'model': model,
-    'mac': mac,
-    if (uuid != null) 'uuid': uuid,
-    if (location != null) 'location': location,
-    if (lastSeen != null) 'lastSeen': lastSeen!.toIso8601String(),
-  };
+        'host': host,
+        'port': port,
+        'name': name,
+        'model': model,
+        'mac': mac,
+        if (uuid != null) 'uuid': uuid,
+        if (location != null) 'location': location,
+        if (lastSeen != null) 'lastSeen': lastSeen!.toIso8601String(),
+      };
 
   factory DiscoveredTv.fromJson(Map<String, dynamic> json) => DiscoveredTv(
-    host: json['host'] as String? ?? '',
-    port: json['port'] as int? ?? 3001,
-    name: json['name'] as String? ?? 'LG TV',
-    model: json['model'] as String? ?? 'OLED48C1PSA',
-    mac: json['mac'] as String? ?? '',
-    uuid: json['uuid'] as String?,
-    location: json['location'] as String?,
-    lastSeen: json['lastSeen'] != null
-        ? DateTime.tryParse(json['lastSeen'] as String)
-        : null,
-  );
+        host: json['host'] as String? ?? '',
+        port: json['port'] as int? ?? 3001,
+        name: json['name'] as String? ?? 'LG TV',
+        model: json['model'] as String? ?? 'OLED48C1PSA',
+        mac: json['mac'] as String? ?? '',
+        uuid: json['uuid'] as String?,
+        location: json['location'] as String?,
+        lastSeen: json['lastSeen'] != null
+            ? DateTime.tryParse(json['lastSeen'] as String)
+            : null,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -90,7 +90,9 @@ class DiscoveredTv {
       other is DiscoveredTv &&
           runtimeType == other.runtimeType &&
           host == other.host &&
-          (mac.isEmpty || other.mac.isEmpty || mac.toLowerCase() == other.mac.toLowerCase());
+          (mac.isEmpty ||
+              other.mac.isEmpty ||
+              mac.toLowerCase() == other.mac.toLowerCase());
 
   @override
   int get hashCode => host.hashCode;

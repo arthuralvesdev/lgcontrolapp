@@ -322,7 +322,8 @@ class WebOsClient implements TvClient {
         }
 
         // Intercept built-in state streams
-        if (payload.containsKey('volume') || payload.containsKey('volumeStatus')) {
+        if (payload.containsKey('volume') ||
+            payload.containsKey('volumeStatus')) {
           _setVolume(TvVolume.fromJson(payload));
         }
         if (payload.containsKey('appId')) {
@@ -712,7 +713,8 @@ class WebOsClient implements TvClient {
     Duration? timeout,
   ]) async {
     if (_mainSocket == null || !isConnected) {
-      throw StateError('Cannot send SSAP request "$uri": TV client is not connected.');
+      throw StateError(
+          'Cannot send SSAP request "$uri": TV client is not connected.');
     }
 
     final id = 'req_${++_seqId}';
@@ -733,7 +735,8 @@ class WebOsClient implements TvClient {
       effectiveTimeout,
       onTimeout: () {
         _pendingRequests.remove(id);
-        throw TimeoutException('SSAP request timed out after $effectiveTimeout: $uri');
+        throw TimeoutException(
+            'SSAP request timed out after $effectiveTimeout: $uri');
       },
     );
   }
@@ -741,7 +744,8 @@ class WebOsClient implements TvClient {
   @override
   Stream<Map<String, dynamic>> subscribe(String uri) {
     if (_mainSocket == null || !isConnected) {
-      throw StateError('Cannot subscribe to "$uri": TV client is not connected.');
+      throw StateError(
+          'Cannot subscribe to "$uri": TV client is not connected.');
     }
 
     final id = 'sub_${++_seqId}';

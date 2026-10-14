@@ -14,7 +14,9 @@ void main() {
   });
 
   group('DeviceStorage Device Metadata Persistence Tests', () {
-    test('saveDevice and loadLastDevice correctly persist and retrieve TV configuration', () async {
+    test(
+        'saveDevice and loadLastDevice correctly persist and retrieve TV configuration',
+        () async {
       const tv = DiscoveredTv(
         host: '192.168.1.19',
         mac: '64:cb:e9:04:bd:44',
@@ -68,7 +70,8 @@ void main() {
   });
 
   group('DeviceStorage Client Key & Certificate Pinning Tests', () {
-    test('saveClientKey, loadClientKey, and deleteClientKey lifecycle', () async {
+    test('saveClientKey, loadClientKey, and deleteClientKey lifecycle',
+        () async {
       const host = '192.168.1.19';
       expect(await storage.loadClientKey(host), isNull);
 
@@ -79,14 +82,18 @@ void main() {
       expect(await storage.loadClientKey(host), isNull);
     });
 
-    test('saveCertFingerprint, loadCertFingerprint, and deleteCertFingerprint lifecycle', () async {
+    test(
+        'saveCertFingerprint, loadCertFingerprint, and deleteCertFingerprint lifecycle',
+        () async {
       const host = '192.168.1.19';
       expect(await storage.loadCertFingerprint(host), isNull);
 
-      await storage.saveCertFingerprint(host, 'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855');
+      await storage.saveCertFingerprint(host,
+          'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855');
       expect(
         await storage.loadCertFingerprint(host),
-        equals('E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855'),
+        equals(
+            'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855'),
       );
 
       await storage.deleteCertFingerprint(host);

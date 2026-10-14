@@ -56,14 +56,14 @@ class TvExternalInput {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'label': label,
-    if (port != null) 'port': port,
-    'connected': connected,
-    'appId': appId,
-    if (icon != null) 'icon': icon,
-    if (osdName != null) 'osdName': osdName,
-  };
+        'id': id,
+        'label': label,
+        if (port != null) 'port': port,
+        'connected': connected,
+        'appId': appId,
+        if (icon != null) 'icon': icon,
+        if (osdName != null) 'osdName': osdName,
+      };
 
   factory TvExternalInput.fromJson(Map<String, dynamic> json) {
     // webOS returns subList containing CEC device details:

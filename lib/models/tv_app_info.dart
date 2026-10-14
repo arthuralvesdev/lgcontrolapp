@@ -56,22 +56,22 @@ class TvAppInfo {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'title': title,
-    if (icon != null) 'icon': icon,
-    if (bgImage != null) 'bgImage': bgImage,
-    if (params != null) 'params': params,
-    'isFavorite': isFavorite,
-  };
+        'id': id,
+        'title': title,
+        if (icon != null) 'icon': icon,
+        if (bgImage != null) 'bgImage': bgImage,
+        if (params != null) 'params': params,
+        'isFavorite': isFavorite,
+      };
 
   factory TvAppInfo.fromJson(Map<String, dynamic> json) => TvAppInfo(
-    id: json['id'] as String? ?? '',
-    title: json['title'] as String? ?? '',
-    icon: json['icon'] as String?,
-    bgImage: json['bgImage'] as String?,
-    params: json['params'] as Map<String, dynamic>?,
-    isFavorite: json['isFavorite'] as bool? ?? false,
-  );
+        id: json['id'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        icon: json['icon'] as String?,
+        bgImage: json['bgImage'] as String?,
+        params: json['params'] as Map<String, dynamic>?,
+        isFavorite: json['isFavorite'] as bool? ?? false,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -82,5 +82,6 @@ class TvAppInfo {
   int get hashCode => id.hashCode;
 
   @override
-  String toString() => 'TvAppInfo(id: $id, title: $title, isFavorite: $isFavorite)';
+  String toString() =>
+      'TvAppInfo(id: $id, title: $title, isFavorite: $isFavorite)';
 }

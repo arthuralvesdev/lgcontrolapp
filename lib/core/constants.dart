@@ -59,8 +59,7 @@ class WebOsConstants {
   static const String uriMediaPause = 'ssap://media.controls/pause';
   static const String uriMediaStop = 'ssap://media.controls/stop';
   static const String uriMediaRewind = 'ssap://media.controls/rewind';
-  static const String uriMediaFastForward =
-      'ssap://media.controls/fastForward';
+  static const String uriMediaFastForward = 'ssap://media.controls/fastForward';
 
   // Virtual Keyboard / IME
   static const String uriImeInsertText =

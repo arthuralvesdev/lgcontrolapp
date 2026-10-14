@@ -93,7 +93,8 @@ void main() {
       await pointerServer.close(force: true);
     });
 
-    test('full handshake, pointer socket acquisition, and button dispatch', () async {
+    test('full handshake, pointer socket acquisition, and button dispatch',
+        () async {
       // Allow unencrypted ws for loopback test server
       final client = WebOsClient(
         port: serverPort,
