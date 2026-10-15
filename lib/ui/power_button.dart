@@ -84,7 +84,7 @@ class _PowerButtonState extends State<PowerButton> {
           button: true,
           label: isPoweredOn ? 'Power Off TV' : 'Power On TV',
           child: Tooltip(
-            message: isPoweredOn ? 'Power Off' : 'Power On',
+            message: isPoweredOn ? 'Power Off' : 'Turn On (Wake-on-LAN)',
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               width: widget.size,

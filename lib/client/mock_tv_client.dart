@@ -154,6 +154,12 @@ class MockTvClient implements TvClient {
   }
 
   @override
+  Future<void> turnOn() async {
+    isPowerOn = true;
+    setMockState(TvConnectionState.connected);
+  }
+
+  @override
   Future<void> powerOff() async {
     isPowerOn = false;
     setMockState(TvConnectionState.disconnected);

@@ -307,6 +307,24 @@ class WebOsTvClient implements TvClient {
   }
 
   @override
+  Future<void> turnOn() async {
+    final lastDevice = await _storage.loadLastDevice();
+    final targetMac = lastDevice?.mac;
+    if (targetMac != null && targetMac.isNotEmpty) {
+      await _wolService.wake(targetMac, targetHost: lastDevice?.host);
+    }
+    if (lastDevice != null) {
+      final device = TvDevice(
+        id: lastDevice.uuid ?? lastDevice.host,
+        name: lastDevice.name,
+        host: lastDevice.host,
+        modelName: lastDevice.model,
+      );
+      connect(device);
+    }
+  }
+
+  @override
   Future<void> powerOff() async {
     await _webOsClient.powerOff();
   }

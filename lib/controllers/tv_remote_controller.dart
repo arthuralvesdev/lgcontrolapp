@@ -64,6 +64,7 @@ abstract class TvRemoteController extends ChangeNotifier {
   Future<void> exit();
   Future<void> info();
   Future<void> power();
+  Future<void> turnOn();
   Future<void> powerOff();
 
   // Volume & Audio
@@ -333,9 +334,31 @@ class DefaultTvRemoteController extends TvRemoteController {
   Future<void> info() => sendKey(TvKey.info);
 
   @override
+  Future<void> turnOn() async {
+    try {
+      _connectionState = TvConnectionState.connecting;
+      notifyListeners();
+      await _client.turnOn();
+      _isPowerOn = true;
+      notifyListeners();
+    } catch (e) {
+      _handleCommandError('Failed to turn on TV via Wake-on-LAN: $e');
+    }
+  }
+
+  @override
   Future<void> power() async {
     _isPowerOn = !_isPowerOn;
     notifyListeners();
+    if (_isPowerOn) {
+      try {
+        await _client.turnOn();
+      } catch (_) {}
+    } else {
+      try {
+        await _client.powerOff();
+      } catch (_) {}
+    }
     await sendKey(TvKey.power);
   }
 

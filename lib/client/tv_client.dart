@@ -56,9 +56,11 @@ abstract class TvClient {
   /// Send text string to TV input field.
   Future<void> sendText(String text);
 
-  /// Turn off or toggle power.
-  Future<void> powerOff();
+  /// Sends a Wake-on-LAN magic packet to wake/power on the TV from standby.
+  Future<void> turnOn();
 
+  /// Turn off or put TV into standby mode.
+  Future<void> powerOff();
   /// Clean up client resources.
   void dispose();
 }
