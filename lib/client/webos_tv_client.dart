@@ -7,6 +7,7 @@ import '../models/remote_button.dart';
 import '../models/tv_connection_state.dart' as core_state;
 import '../models/tv_device.dart';
 import '../models/tv_key.dart';
+import '../models/tv_volume.dart';
 import '../services/device_storage.dart';
 import '../services/ssdp_discovery.dart';
 import '../services/wake_on_lan.dart';
@@ -41,6 +42,7 @@ class WebOsTvClient implements TvClient {
       StreamController<List<TvDevice>>.broadcast();
   StreamSubscription<DiscoveredTv>? _discoverySub;
   TvConnectionState _currentState = TvConnectionState.disconnected;
+  TvDevice? _activeDevice;
   final List<TvDevice> _discoveredDevices = [];
   StreamSubscription<core_state.TvConnectionState>? _webosStateSub;
 
@@ -168,7 +170,14 @@ class WebOsTvClient implements TvClient {
   List<TvDevice> get discoveredDevices => List.unmodifiable(_discoveredDevices);
 
   @override
+  Stream<TvVolume> get volumeStream => _webOsClient.volumeStream;
+
+  /// The most recently targeted TV device for connection.
+  TvDevice? get activeDevice => _activeDevice;
+
+  @override
   Future<void> connect(TvDevice device) async {
+    _activeDevice = device;
     final clientKey =
         device.clientKey ?? await _storage.loadClientKey(device.host);
     final bool? isSecure =
@@ -318,6 +327,24 @@ class WebOsTvClient implements TvClient {
 
   @override
   Future<void> turnOn() async {
+    final active = _activeDevice;
+    if (active != null) {
+      final storedDevices = await _storage.loadAllDevices();
+      DiscoveredTv? matched;
+      for (final d in storedDevices) {
+        if (d.host == active.host) {
+          matched = d;
+          break;
+        }
+      }
+      final targetMac = matched?.mac ?? _webOsClient.currentDevice?.mac;
+      if (targetMac != null && targetMac.isNotEmpty) {
+        await _wolService.wake(targetMac, targetHost: active.host);
+      }
+      await connect(active);
+      return;
+    }
+
     final lastDevice = await _storage.loadLastDevice();
     final targetMac = lastDevice?.mac;
     if (targetMac != null && targetMac.isNotEmpty) {
@@ -328,9 +355,10 @@ class WebOsTvClient implements TvClient {
         id: lastDevice.uuid ?? lastDevice.host,
         name: lastDevice.name,
         host: lastDevice.host,
+        port: lastDevice.port,
         modelName: lastDevice.model,
       );
-      connect(device);
+      await connect(device);
     }
   }
 

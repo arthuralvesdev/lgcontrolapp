@@ -1,9 +1,50 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lg_remote_control/client/mock_tv_client.dart';
+import 'package:lg_remote_control/client/webos_tv_client.dart';
 import 'package:lg_remote_control/controllers/tv_remote_controller.dart';
 import 'package:lg_remote_control/models/connection_state.dart';
+import 'package:lg_remote_control/models/discovered_tv.dart';
 import 'package:lg_remote_control/models/tv_device.dart';
 import 'package:lg_remote_control/models/tv_key.dart';
+import 'package:lg_remote_control/models/tv_volume.dart';
+import 'package:lg_remote_control/services/device_storage.dart';
+import 'package:lg_remote_control/services/wake_on_lan.dart';
+import 'package:lg_remote_control/services/webos_client.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/mock_tv_server.dart';
+
+class _RecordingWolService extends WakeOnLanService {
+  final List<({String mac, String? host})> woken = [];
+
+  @override
+  Future<void> wake(
+    String macAddress, {
+    String? targetHost,
+    int port = 9,
+    int repeatCount = 3,
+    Duration interval = const Duration(milliseconds: 50),
+  }) async {
+    woken.add((mac: macAddress, host: targetHost));
+  }
+}
+
+class _FakeWebOsClient extends WebOsClient {
+  final List<String> connectedHosts = [];
+
+  @override
+  Future<void> connect(
+    String host, {
+    int? port,
+    bool? isSecure,
+    String? clientKey,
+    String? mac,
+    Duration? timeout,
+  }) async {
+    connectedHosts.add(host);
+  }
+}
 
 void main() {
   group('DefaultTvRemoteController Unit Tests', () {
@@ -27,7 +68,7 @@ void main() {
       expect(controller.activeDevice, isNull);
       expect(controller.volume, equals(25));
       expect(controller.isMuted, isFalse);
-      expect(controller.isPowerOn, isTrue);
+      expect(controller.isPowerOn, isFalse);
     });
 
     test('Discovery updates discovered devices list', () async {
@@ -109,11 +150,25 @@ void main() {
       expect(controller.savedDevices.any((d) => d.id == 'fav-tv-1'), isFalse);
     });
 
-    test('Power toggle toggles local power state and sends key', () async {
-      final initialPower = controller.isPowerOn;
+    test(
+        'Power toggle calls turnOn when disconnected and powerOff when connected without sending TvKey.power',
+        () async {
+      expect(controller.isPowerOn, isFalse);
+      expect(controller.isConnected, isFalse);
+
+      // When disconnected/off, power() calls turnOn() without trailing TvKey.power
       await controller.power();
-      expect(controller.isPowerOn, equals(!initialPower));
-      expect(mockClient.sentKeys, contains(TvKey.power));
+      expect(controller.isPowerOn, isTrue);
+      expect(controller.isConnected, isTrue);
+      expect(mockClient.isPowerOn, isTrue);
+      expect(mockClient.sentKeys, isNot(contains(TvKey.power)));
+
+      // When connected/on, power() calls powerOff() without trailing TvKey.power
+      await controller.power();
+      expect(controller.isPowerOn, isFalse);
+      expect(controller.isConnected, isFalse);
+      expect(mockClient.isPowerOn, isFalse);
+      expect(mockClient.sentKeys, isNot(contains(TvKey.power)));
     });
 
     test('PowerOff sets power state to false and disconnects', () async {
@@ -130,6 +185,116 @@ void main() {
       expect(controller.isConnected, isFalse);
       expect(
           controller.connectionState, equals(TvConnectionState.disconnected));
+    });
+
+    test('WebOsTvClient.turnOn prefers activeDevice over loadLastDevice',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = DeviceStorage(prefs: prefs);
+
+      // Save two devices; the second becomes lastDevice in storage
+      await storage.saveDevice(const DiscoveredTv(
+        host: '192.168.1.50',
+        mac: 'AA:BB:CC:DD:EE:01',
+        name: 'Active TV',
+      ));
+      await storage.saveDevice(const DiscoveredTv(
+        host: '192.168.1.99',
+        mac: 'AA:BB:CC:DD:EE:02',
+        name: 'Other Last TV',
+      ));
+
+      final fakeRaw = _FakeWebOsClient();
+      final wol = _RecordingWolService();
+      final tvClient = WebOsTvClient(
+        webOsClient: fakeRaw,
+        storage: storage,
+        wolService: wol,
+      );
+
+      // Target Active TV explicitly
+      await tvClient.connect(const TvDevice(
+        id: 'active-tv',
+        name: 'Active TV',
+        host: '192.168.1.50',
+      ));
+      fakeRaw.connectedHosts.clear();
+
+      // turnOn should wake & reconnect to Active TV (192.168.1.50), not Other Last TV (192.168.1.99)
+      await tvClient.turnOn();
+      expect(wol.woken.length, equals(1));
+      expect(wol.woken.first.mac, equals('AA:BB:CC:DD:EE:01'));
+      expect(wol.woken.first.host, equals('192.168.1.50'));
+      expect(fakeRaw.connectedHosts, equals(['192.168.1.50']));
+
+      tvClient.dispose();
+    });
+
+    test('Live volumeStream updates sync controller volume and mute state',
+        () async {
+      var notifyCount = 0;
+      controller.addListener(() => notifyCount++);
+
+      mockClient.emitVolume(const TvVolume(volume: 42, isMuted: true));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.volume, equals(42));
+      expect(controller.isMuted, isTrue);
+      expect(notifyCount, greaterThan(0));
+
+      mockClient.emitVolume(const TvVolume(volume: 15, isMuted: false));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.volume, equals(15));
+      expect(controller.isMuted, isFalse);
+    });
+
+    test(
+        'WebOsTvClient bridges WebOsClient.volumeStream to DefaultTvRemoteController live',
+        () async {
+      HttpOverrides.global = null;
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = DeviceStorage(prefs: prefs);
+
+      final server = MockTvServer();
+      await server.start(useTls: false);
+      addTearDown(server.stop);
+
+      final rawClient = WebOsClient(
+        storage: storage,
+        port: server.port,
+        isSecure: false,
+        autoReconnect: false,
+      );
+      final tvClient = WebOsTvClient(
+        webOsClient: rawClient,
+        storage: storage,
+      );
+      final liveController = DefaultTvRemoteController(
+        client: tvClient,
+        preferences: prefs,
+      );
+      addTearDown(() {
+        liveController.dispose();
+        tvClient.dispose();
+      });
+
+      await liveController.connect(TvDevice(
+        id: 'live-vol-tv',
+        name: 'Live Vol TV',
+        host: '127.0.0.1',
+        port: server.port,
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      // Push volume update from TV side
+      server.setVolume(67, muted: true);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(liveController.volume, equals(67));
+      expect(liveController.isMuted, isTrue);
     });
   });
 }

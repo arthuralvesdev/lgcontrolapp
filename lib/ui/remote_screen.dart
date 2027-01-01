@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../controllers/tv_remote_controller.dart';
+import '../models/tv_key.dart';
 import '../theme/app_theme.dart';
 import 'connection_status_bar.dart';
 import 'discovery_sheet.dart';
@@ -138,19 +139,19 @@ class _RemoteScreenState extends State<RemoteScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _colorDot(const Color(0xFFE53935), 'Red Key'),
+          _colorDot(const Color(0xFFE53935), 'Red Key', TvKey.red),
           const SizedBox(width: 8),
-          _colorDot(const Color(0xFF43A047), 'Green Key'),
+          _colorDot(const Color(0xFF43A047), 'Green Key', TvKey.green),
           const SizedBox(width: 8),
-          _colorDot(const Color(0xFFFDD835), 'Yellow Key'),
+          _colorDot(const Color(0xFFFDD835), 'Yellow Key', TvKey.yellow),
           const SizedBox(width: 8),
-          _colorDot(const Color(0xFF1E88E5), 'Blue Key'),
+          _colorDot(const Color(0xFF1E88E5), 'Blue Key', TvKey.blue),
         ],
       ),
     );
   }
 
-  Widget _colorDot(Color color, String label) {
+  Widget _colorDot(Color color, String label, TvKey key) {
     return Semantics(
       button: true,
       label: label,
@@ -159,6 +160,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         child: InkWell(
           onTap: () {
             AppHaptics.selection();
+            widget.controller.sendKey(key);
           },
           borderRadius: BorderRadius.circular(10),
           child: Container(

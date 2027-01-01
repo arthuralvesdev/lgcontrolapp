@@ -6,6 +6,7 @@ import '../client/tv_client.dart';
 import '../models/connection_state.dart';
 import '../models/tv_device.dart';
 import '../models/tv_key.dart';
+import '../models/tv_volume.dart';
 
 /// Abstract reactive controller interface decoupling Flutter UI from network protocol logic.
 abstract class TvRemoteController extends ChangeNotifier {
@@ -103,6 +104,7 @@ class DefaultTvRemoteController extends TvRemoteController {
 
   StreamSubscription<TvConnectionState>? _stateSub;
   StreamSubscription<List<TvDevice>>? _devicesSub;
+  StreamSubscription<TvVolume>? _volumeSub;
 
   TvConnectionState _connectionState = TvConnectionState.disconnected;
   String? _errorMessage;
@@ -111,7 +113,7 @@ class DefaultTvRemoteController extends TvRemoteController {
   List<TvDevice> _savedDevices = [];
   int _volume = 25;
   bool _isMuted = false;
-  bool _isPowerOn = true;
+  bool _isPowerOn = false;
   bool _disposed = false;
 
   @override
@@ -124,11 +126,16 @@ class DefaultTvRemoteController extends TvRemoteController {
 
   void _init() {
     _connectionState = _client.currentState;
+    _isPowerOn = _connectionState == TvConnectionState.connected;
     _stateSub = _client.connectionStateStream.listen((state) {
       _connectionState = state;
-      if (state == TvConnectionState.connected && _activeDevice != null) {
+      if (state == TvConnectionState.connected) {
         _isPowerOn = true;
-        _saveRecentDevice(_activeDevice!);
+        if (_activeDevice != null) {
+          _saveRecentDevice(_activeDevice!);
+        }
+      } else if (state == TvConnectionState.disconnected) {
+        _isPowerOn = false;
       }
       notifyListeners();
     }, onError: (Object err) {
@@ -140,6 +147,15 @@ class DefaultTvRemoteController extends TvRemoteController {
     _devicesSub = _client.discoveredDevicesStream.listen((devices) {
       _discoveredDevices = devices;
       notifyListeners();
+    });
+
+    _volumeSub = _client.volumeStream.listen((tvVolume) {
+      final clampedVolume = tvVolume.volume.clamp(0, 100);
+      if (_volume != clampedVolume || _isMuted != tvVolume.isMuted) {
+        _volume = clampedVolume;
+        _isMuted = tvVolume.isMuted;
+        notifyListeners();
+      }
     });
 
     _loadSavedDevices();
@@ -273,6 +289,7 @@ class DefaultTvRemoteController extends TvRemoteController {
       await _client.disconnect();
     } finally {
       _connectionState = TvConnectionState.disconnected;
+      _isPowerOn = false;
       _activeDevice = null;
       notifyListeners();
     }
@@ -348,18 +365,11 @@ class DefaultTvRemoteController extends TvRemoteController {
 
   @override
   Future<void> power() async {
-    _isPowerOn = !_isPowerOn;
-    notifyListeners();
-    if (_isPowerOn) {
-      try {
-        await _client.turnOn();
-      } catch (_) {}
+    if (_isPowerOn && isConnected) {
+      await powerOff();
     } else {
-      try {
-        await _client.powerOff();
-      } catch (_) {}
+      await turnOn();
     }
-    await sendKey(TvKey.power);
   }
 
   @override
@@ -455,6 +465,7 @@ class DefaultTvRemoteController extends TvRemoteController {
     _disposed = true;
     _stateSub?.cancel();
     _devicesSub?.cancel();
+    _volumeSub?.cancel();
     super.dispose();
   }
 }

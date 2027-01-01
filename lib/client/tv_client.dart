@@ -2,6 +2,7 @@ import 'dart:async';
 import '../models/connection_state.dart';
 import '../models/tv_device.dart';
 import '../models/tv_key.dart';
+import '../models/tv_volume.dart';
 
 /// Abstract client interface for communication with an LG webOS TV.
 /// Decouples the UI and Controllers from concrete network/WebSocket implementation.
@@ -17,6 +18,9 @@ abstract class TvClient {
 
   /// Current list of discovered devices.
   List<TvDevice> get discoveredDevices;
+
+  /// Stream emitting live TV volume and mute status updates.
+  Stream<TvVolume> get volumeStream;
 
   /// Connect to the given [device].
   Future<void> connect(TvDevice device);
