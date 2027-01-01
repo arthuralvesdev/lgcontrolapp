@@ -394,7 +394,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       final ipField = find.widgetWithText(TextFormField, 'e.g. 192.168.1.100');
       final connectBtn = find.text('Connect Manually');
@@ -403,7 +404,7 @@ void main() {
       await tester.enterText(ipField, '999.999.999.999');
       await tester.ensureVisible(connectBtn);
       await tester.tap(connectBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
 
       expect(find.text('Enter valid IPv4 (e.g. 192.168.1.50)'), findsOneWidget);
       expect(controller.activeDevice, isNull);
@@ -411,7 +412,7 @@ void main() {
       // Non-numeric dotted string
       await tester.enterText(ipField, 'a.b.c.d');
       await tester.tap(connectBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
 
       expect(find.text('Enter valid IPv4 (e.g. 192.168.1.50)'), findsOneWidget);
       expect(controller.activeDevice, isNull);
@@ -443,7 +444,8 @@ void main() {
       );
 
       await tester.tap(find.text('Open Sheet'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(DiscoverySheet), findsOneWidget);
 
@@ -453,7 +455,8 @@ void main() {
       await tester.enterText(ipField, '192.168.1.77');
       await tester.ensureVisible(connectBtn);
       await tester.tap(connectBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Sheet should remain visible with error feedback instead of dismissing
       expect(find.byType(DiscoverySheet), findsOneWidget);
