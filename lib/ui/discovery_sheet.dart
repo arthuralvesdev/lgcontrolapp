@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../controllers/tv_remote_controller.dart';
 import '../models/connection_state.dart';
@@ -37,6 +38,8 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
       TextEditingController(text: '3001');
   final TextEditingController _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  bool _isConnecting = false;
+  String? _connectionError;
 
   @override
   void initState() {
@@ -55,12 +58,17 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
   }
 
   Future<void> _handleManualConnect() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isConnecting) return;
 
     AppHaptics.mediumImpact();
     final ip = _ipController.text.trim();
     final port = int.tryParse(_portController.text.trim()) ?? 3001;
     final name = _nameController.text.trim();
+
+    setState(() {
+      _isConnecting = true;
+      _connectionError = null;
+    });
 
     await widget.controller.connectToIp(
       ip,
@@ -68,16 +76,40 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
       name: name.isNotEmpty ? name : null,
     );
 
-    if (mounted) {
+    if (!mounted) return;
+
+    if (widget.controller.isConnected) {
       Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _isConnecting = false;
+        _connectionError =
+            widget.controller.errorMessage ?? 'Could not connect to $ip:$port';
+      });
     }
   }
 
   Future<void> _handleDeviceConnect(TvDevice device) async {
+    if (_isConnecting) return;
+
     AppHaptics.mediumImpact();
+    setState(() {
+      _isConnecting = true;
+      _connectionError = null;
+    });
+
     await widget.controller.connect(device);
-    if (mounted) {
+
+    if (!mounted) return;
+
+    if (widget.controller.isConnected) {
       Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _isConnecting = false;
+        _connectionError = widget.controller.errorMessage ??
+            'Could not connect to ${device.name}';
+      });
     }
   }
 
@@ -182,6 +214,9 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (_connectionError != null)
+                        _buildConnectionErrorBanner(_connectionError!),
+
                       // Active Connected Device Banner (if connected)
                       if (activeDevice != null &&
                           connectionState == TvConnectionState.connected)
@@ -234,6 +269,34 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildConnectionErrorBanner(String message) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.statusError.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.statusError.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded,
+              color: AppColors.statusError, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -554,11 +617,12 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
                 ),
               ),
               validator: (value) {
-                if (value == null || value.trim().isEmpty) {
+                final trimmed = value?.trim() ?? '';
+                if (trimmed.isEmpty) {
                   return 'Please enter IP address';
                 }
-                final parts = value.trim().split('.');
-                if (parts.length != 4) {
+                final parsed = InternetAddress.tryParse(trimmed);
+                if (parsed == null || parsed.type != InternetAddressType.IPv4) {
                   return 'Enter valid IPv4 (e.g. 192.168.1.50)';
                 }
                 return null;
@@ -648,11 +712,21 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              onPressed: _handleManualConnect,
-              icon: const Icon(Icons.link_rounded),
-              label: const Text(
-                'Connect Manually',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              onPressed: _isConnecting ? null : _handleManualConnect,
+              icon: _isConnecting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.black,
+                      ),
+                    )
+                  : const Icon(Icons.link_rounded),
+              label: Text(
+                _isConnecting ? 'Connecting...' : 'Connect Manually',
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
           ],

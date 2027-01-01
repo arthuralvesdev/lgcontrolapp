@@ -7,6 +7,7 @@ import 'package:lg_remote_control/models/tv_device.dart';
 import 'package:lg_remote_control/models/tv_key.dart';
 import 'package:lg_remote_control/theme/app_theme.dart';
 import 'package:lg_remote_control/ui/connection_status_bar.dart';
+import 'package:lg_remote_control/ui/discovery_sheet.dart';
 import 'package:lg_remote_control/ui/dpad_widget.dart';
 import 'package:lg_remote_control/ui/quick_actions.dart';
 import 'package:lg_remote_control/ui/remote_screen.dart';
@@ -342,5 +343,129 @@ void main() {
       // Volume controls
       expect(find.byType(VolumeControlsWidget), findsOneWidget);
     });
+
+    testWidgets('Color quick buttons dispatch Red, Green, Yellow, Blue keys',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: RemoteScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Red Key'));
+      await tester.tap(find.byTooltip('Green Key'));
+      await tester.tap(find.byTooltip('Yellow Key'));
+      await tester.tap(find.byTooltip('Blue Key'));
+      await tester.pump();
+
+      expect(
+        mockClient.sentKeys,
+        containsAllInOrder([
+          TvKey.red,
+          TvKey.green,
+          TvKey.yellow,
+          TvKey.blue,
+        ]),
+      );
+    });
   });
+
+  group('DiscoverySheet Validation & Error Feedback Widget Tests', () {
+    testWidgets('Rejects invalid IPv4 octets and non-IPv4 input',
+        (WidgetTester tester) async {
+      final mockClient = MockTvClient();
+      final controller = DefaultTvRemoteController(client: mockClient);
+      addTearDown(() {
+        controller.dispose();
+        mockClient.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: DiscoverySheet(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final ipField = find.widgetWithText(TextFormField, 'e.g. 192.168.1.100');
+      final connectBtn = find.text('Connect Manually');
+
+      // Out-of-range octets
+      await tester.enterText(ipField, '999.999.999.999');
+      await tester.ensureVisible(connectBtn);
+      await tester.tap(connectBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter valid IPv4 (e.g. 192.168.1.50)'), findsOneWidget);
+      expect(controller.activeDevice, isNull);
+
+      // Non-numeric dotted string
+      await tester.enterText(ipField, 'a.b.c.d');
+      await tester.tap(connectBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter valid IPv4 (e.g. 192.168.1.50)'), findsOneWidget);
+      expect(controller.activeDevice, isNull);
+    });
+
+    testWidgets(
+        'Stays open and displays error feedback when manual connection fails',
+        (WidgetTester tester) async {
+      final failingClient = _FailingConnectMockTvClient();
+      final controller = DefaultTvRemoteController(client: failingClient);
+      addTearDown(() {
+        controller.dispose();
+        failingClient.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () =>
+                    DiscoverySheet.show(context, controller: controller),
+                child: const Text('Open Sheet'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DiscoverySheet), findsOneWidget);
+
+      final ipField = find.widgetWithText(TextFormField, 'e.g. 192.168.1.100');
+      final connectBtn = find.text('Connect Manually');
+
+      await tester.enterText(ipField, '192.168.1.77');
+      await tester.ensureVisible(connectBtn);
+      await tester.tap(connectBtn);
+      await tester.pumpAndSettle();
+
+      // Sheet should remain visible with error feedback instead of dismissing
+      expect(find.byType(DiscoverySheet), findsOneWidget);
+      expect(find.textContaining('Connection failed'), findsOneWidget);
+    });
+  });
+}
+
+class _FailingConnectMockTvClient extends MockTvClient {
+  @override
+  Future<void> connect(TvDevice device) async {
+    setMockState(TvConnectionState.error);
+    throw Exception('TV refused connection');
+  }
 }
