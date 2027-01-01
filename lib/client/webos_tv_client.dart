@@ -40,6 +40,7 @@ class WebOsTvClient implements TvClient {
       StreamController<List<TvDevice>>.broadcast();
   StreamSubscription<DiscoveredTv>? _discoverySub;
   TvConnectionState _currentState = TvConnectionState.disconnected;
+  TvDevice? _activeDevice;
   final List<TvDevice> _discoveredDevices = [];
   StreamSubscription<core_state.TvConnectionState>? _webosStateSub;
 
@@ -166,8 +167,12 @@ class WebOsTvClient implements TvClient {
   @override
   List<TvDevice> get discoveredDevices => List.unmodifiable(_discoveredDevices);
 
+  /// The most recently targeted TV device for connection.
+  TvDevice? get activeDevice => _activeDevice;
+
   @override
   Future<void> connect(TvDevice device) async {
+    _activeDevice = device;
     final clientKey =
         device.clientKey ?? await _storage.loadClientKey(device.host);
     await _webOsClient.connect(
@@ -308,6 +313,24 @@ class WebOsTvClient implements TvClient {
 
   @override
   Future<void> turnOn() async {
+    final active = _activeDevice;
+    if (active != null) {
+      final storedDevices = await _storage.loadAllDevices();
+      DiscoveredTv? matched;
+      for (final d in storedDevices) {
+        if (d.host == active.host) {
+          matched = d;
+          break;
+        }
+      }
+      final targetMac = matched?.mac ?? _webOsClient.currentDevice?.mac;
+      if (targetMac != null && targetMac.isNotEmpty) {
+        await _wolService.wake(targetMac, targetHost: active.host);
+      }
+      await connect(active);
+      return;
+    }
+
     final lastDevice = await _storage.loadLastDevice();
     final targetMac = lastDevice?.mac;
     if (targetMac != null && targetMac.isNotEmpty) {
@@ -318,9 +341,10 @@ class WebOsTvClient implements TvClient {
         id: lastDevice.uuid ?? lastDevice.host,
         name: lastDevice.name,
         host: lastDevice.host,
+        port: lastDevice.port,
         modelName: lastDevice.model,
       );
-      connect(device);
+      await connect(device);
     }
   }
 

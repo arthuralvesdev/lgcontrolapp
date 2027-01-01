@@ -26,7 +26,7 @@ class MockTvClient implements TvClient {
   final List<String> sentTexts = [];
   int volume = 20;
   bool isMuted = false;
-  bool isPowerOn = true;
+  bool isPowerOn = false;
   TvDevice? currentDevice;
 
   @override
