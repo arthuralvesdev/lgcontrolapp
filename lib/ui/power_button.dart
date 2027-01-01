@@ -92,7 +92,7 @@ class _PowerButtonState extends State<PowerButton> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: _isPressed
-                    ? AppColors.powerRed.withOpacity(0.3)
+                    ? AppColors.powerRed.withValues(alpha: 0.3)
                     : (isPoweredOn
                         ? AppColors.powerBg
                         : AppColors.buttonSurface),
@@ -104,14 +104,14 @@ class _PowerButtonState extends State<PowerButton> {
                 boxShadow: isPoweredOn
                     ? [
                         BoxShadow(
-                          color: AppColors.powerRed.withOpacity(0.4),
+                          color: AppColors.powerRed.withValues(alpha: 0.4),
                           blurRadius: 12,
                           spreadRadius: 1,
                         ),
                       ]
                     : [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.3),
+                          color: Colors.black.withValues(alpha: 0.3),
                           blurRadius: 4,
                           offset: const Offset(0, 2),
                         ),
@@ -122,8 +122,8 @@ class _PowerButtonState extends State<PowerButton> {
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  splashColor: AppColors.powerRed.withOpacity(0.4),
-                  highlightColor: Colors.white.withOpacity(0.1),
+                  splashColor: AppColors.powerRed.withValues(alpha: 0.4),
+                  highlightColor: Colors.white.withValues(alpha: 0.1),
                   onTapDown: (_) => setState(() => _isPressed = true),
                   onTapUp: (_) => setState(() => _isPressed = false),
                   onTapCancel: () => setState(() => _isPressed = false),

@@ -268,9 +268,9 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.statusConnected.withOpacity(0.12),
+        color: AppColors.statusConnected.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.statusConnected.withOpacity(0.6)),
+        border: Border.all(color: AppColors.statusConnected.withValues(alpha: 0.6)),
       ),
       child: Row(
         children: [

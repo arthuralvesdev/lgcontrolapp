@@ -43,7 +43,7 @@ class ConnectionStatusBar extends StatelessWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.2),
+                      color: Colors.black.withValues(alpha: 0.2),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -152,14 +152,14 @@ class ConnectionStatusBar extends StatelessWidget {
   Color _getStateBorderColor(TvConnectionState state) {
     switch (state) {
       case TvConnectionState.connected:
-        return AppColors.statusConnected.withOpacity(0.4);
+        return AppColors.statusConnected.withValues(alpha: 0.4);
       case TvConnectionState.connecting:
       case TvConnectionState.discovering:
-        return AppColors.statusConnecting.withOpacity(0.5);
+        return AppColors.statusConnecting.withValues(alpha: 0.5);
       case TvConnectionState.pairingPromptNeeded:
         return AppColors.statusPairing;
       case TvConnectionState.error:
-        return AppColors.statusError.withOpacity(0.6);
+        return AppColors.statusError.withValues(alpha: 0.6);
       case TvConnectionState.disconnected:
         return AppColors.buttonBorder;
     }
@@ -228,11 +228,11 @@ class _StatusIndicatorDot extends StatelessWidget {
         break;
       case TvConnectionState.pairingPromptNeeded:
         color = AppColors.statusPairing;
-        glowColor = AppColors.statusPairing.withOpacity(0.4);
+        glowColor = AppColors.statusPairing.withValues(alpha: 0.4);
         break;
       case TvConnectionState.error:
         color = AppColors.statusError;
-        glowColor = AppColors.statusError.withOpacity(0.4);
+        glowColor = AppColors.statusError.withValues(alpha: 0.4);
         break;
       case TvConnectionState.disconnected:
       default:
@@ -271,7 +271,7 @@ class _PairingPromptBanner extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.statusPairing.withOpacity(0.15),
+        color: AppColors.statusPairing.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.statusPairing),
       ),
@@ -312,9 +312,9 @@ class _ErrorBanner extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.statusError.withOpacity(0.15),
+        color: AppColors.statusError.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.statusError.withOpacity(0.8)),
+        border: Border.all(color: AppColors.statusError.withValues(alpha: 0.8)),
       ),
       child: Row(
         children: [

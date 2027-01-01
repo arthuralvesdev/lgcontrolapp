@@ -144,14 +144,14 @@ class _RemoteButtonState extends State<RemoteButton> {
             ? [
                 BoxShadow(
                   color: (widget.activeColor ?? AppColors.primary)
-                      .withOpacity(0.35),
+                      .withValues(alpha: 0.35),
                   blurRadius: 10,
                   spreadRadius: 1,
                 )
               ]
             : [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.25),
+                  color: Colors.black.withValues(alpha: 0.25),
                   blurRadius: 4,
                   offset: const Offset(0, 2),
                 )
@@ -162,8 +162,8 @@ class _RemoteButtonState extends State<RemoteButton> {
         child: InkWell(
           borderRadius: effectiveRadius,
           splashColor:
-              (widget.activeColor ?? AppColors.accentCyan).withOpacity(0.2),
-          highlightColor: Colors.white.withOpacity(0.05),
+              (widget.activeColor ?? AppColors.accentCyan).withValues(alpha: 0.2),
+          highlightColor: Colors.white.withValues(alpha: 0.05),
           onTapDown: (_) => setState(() => _isPressed = true),
           onTapUp: (_) => setState(() => _isPressed = false),
           onTapCancel: () => setState(() => _isPressed = false),

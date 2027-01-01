@@ -22,7 +22,7 @@ class QuickActionsWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.remoteSurface.withOpacity(0.5),
+        color: AppColors.remoteSurface.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: AppColors.buttonBorderSubtle),
       ),
