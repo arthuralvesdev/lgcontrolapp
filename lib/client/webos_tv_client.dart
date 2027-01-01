@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../core/constants.dart';
 import '../models/connection_state.dart';
 import '../models/discovered_tv.dart';
 import '../models/remote_button.dart';
@@ -170,8 +171,12 @@ class WebOsTvClient implements TvClient {
   Future<void> connect(TvDevice device) async {
     final clientKey =
         device.clientKey ?? await _storage.loadClientKey(device.host);
+    final bool? isSecure =
+        device.port == WebOsConstants.defaultWsPort ? false : null;
     await _webOsClient.connect(
       device.host,
+      port: device.port,
+      isSecure: isSecure,
       clientKey: clientKey,
     );
   }

@@ -33,8 +33,8 @@ class WebOsClient implements TvClient {
   // Active Connection State
   TvConnectionState _currentState = TvConnectionState.disconnected;
   String? _host;
-  final int _port;
-  final bool _isSecure;
+  int _port;
+  bool _isSecure;
   String? _mac;
   String? _clientKey;
   String? _storedCertFingerprint;
@@ -43,10 +43,11 @@ class WebOsClient implements TvClient {
   TvVolume? _currentVolume;
   String? _foregroundApp;
 
-  // Sockets
+  // Sockets & HTTP Client
+  HttpClient? _ownedHttpClient;
   WebSocket? _mainSocket;
   WebSocket? _pointerSocket;
-  bool _isAcquiringPointer = false;
+  Future<void>? _pointerAcquireFuture;
 
   // Request & Subscription Tracking
   int _seqId = 0;
@@ -59,6 +60,7 @@ class WebOsClient implements TvClient {
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
   bool _isManualDisconnect = false;
+  bool _suppressConnectionLoss = false;
 
   // Command Debouncing
   DateTime _lastButtonTime = DateTime.fromMillisecondsSinceEpoch(0);
@@ -130,9 +132,11 @@ class WebOsClient implements TvClient {
     }
   }
 
-  /// Configures an HttpClient with Trust-On-First-Use (TOFU) certificate validation.
-  HttpClient _createHttpClient() {
+  /// Returns the shared HttpClient configured with Trust-On-First-Use (TOFU)
+  /// certificate validation, creating one if needed.
+  HttpClient _getOrCreateHttpClient() {
     if (_customHttpClient != null) return _customHttpClient;
+    if (_ownedHttpClient != null) return _ownedHttpClient!;
 
     final client = HttpClient();
     client.badCertificateCallback =
@@ -162,21 +166,35 @@ class WebOsClient implements TvClient {
       return true;
     };
 
+    _ownedHttpClient = client;
     return client;
   }
 
   @override
   Future<void> connect(
     String host, {
+    int? port,
+    bool? isSecure,
     String? clientKey,
     String? mac,
     Duration? timeout,
   }) async {
     _isManualDisconnect = false;
+    _suppressConnectionLoss = false;
     _reconnectTimer?.cancel();
     _heartbeatTimer?.cancel();
 
     _host = host;
+    if (port != null) {
+      _port = port;
+    }
+    if (isSecure != null) {
+      _isSecure = isSecure;
+    } else if (port == WebOsConstants.defaultWsPort) {
+      _isSecure = false;
+    } else if (port == WebOsConstants.defaultWssPort) {
+      _isSecure = true;
+    }
     _mac = mac ?? _mac;
     _clientKey = clientKey ?? _clientKey;
 
@@ -201,7 +219,7 @@ class WebOsClient implements TvClient {
       final wsUrl = '$scheme://$host:$_port/';
       final socket = await WebSocket.connect(
         wsUrl,
-        customClient: _createHttpClient(),
+        customClient: _getOrCreateHttpClient(),
       ).timeout(const Duration(seconds: 15));
 
       _mainSocket = socket;
@@ -231,6 +249,7 @@ class WebOsClient implements TvClient {
       final effectiveTimeout = timeout ?? _pairingTimeout;
       await _pairingCompleter!.future.timeout(effectiveTimeout);
     } catch (e) {
+      _suppressConnectionLoss = true;
       _setState(TvConnectionState.error);
       await _cleanupSockets();
       rethrow;
@@ -293,6 +312,12 @@ class WebOsClient implements TvClient {
 
         if (type == 'error') {
           final errorMsg = map['error'] as String? ?? 'Pairing rejected';
+          _clientKey = null;
+          final storage = _storage;
+          final host = _host;
+          if (storage != null && host != null) {
+            storage.deleteClientKey(host);
+          }
           if (_pairingCompleter != null && !_pairingCompleter!.isCompleted) {
             _pairingCompleter!.completeError(Exception(errorMsg));
           }
@@ -336,12 +361,24 @@ class WebOsClient implements TvClient {
   }
 
   void _onMainSocketError(dynamic error) {
-    if (_isManualDisconnect) return;
+    if (_isManualDisconnect || _suppressConnectionLoss) return;
+    if (_pairingCompleter != null && !_pairingCompleter!.isCompleted) {
+      _pairingCompleter!.completeError(
+        error is Object ? error : Exception('Connection error'),
+      );
+      return;
+    }
     _handleConnectionLoss();
   }
 
   void _onMainSocketDone() {
-    if (_isManualDisconnect) return;
+    if (_isManualDisconnect || _suppressConnectionLoss) return;
+    if (_pairingCompleter != null && !_pairingCompleter!.isCompleted) {
+      _pairingCompleter!.completeError(
+        Exception('Connection closed during handshake'),
+      );
+      return;
+    }
     _handleConnectionLoss();
   }
 
@@ -356,7 +393,13 @@ class WebOsClient implements TvClient {
       _reconnectTimer = Timer(Duration(seconds: delaySeconds), () async {
         if (!_isManualDisconnect && _host != null) {
           try {
-            await connect(_host!, clientKey: _clientKey, mac: _mac);
+            await connect(
+              _host!,
+              port: _port,
+              isSecure: _isSecure,
+              clientKey: _clientKey,
+              mac: _mac,
+            );
           } catch (_) {
             // Keep retrying on failure
           }
@@ -380,10 +423,21 @@ class WebOsClient implements TvClient {
 
   Future<void> _cleanupSockets() async {
     _heartbeatTimer?.cancel();
+    _pointerAcquireFuture = null;
     _pointerSocket?.close();
     _pointerSocket = null;
     _mainSocket?.close();
     _mainSocket = null;
+    _ownedHttpClient?.close(force: true);
+    _ownedHttpClient = null;
+
+    // Close and clear any active SSAP subscriptions
+    for (final controller in _subscriptions.values) {
+      if (!controller.isClosed) {
+        controller.close();
+      }
+    }
+    _subscriptions.clear();
 
     // Fail any in-flight requests
     for (final completer in _pendingRequests.values) {
@@ -407,18 +461,33 @@ class WebOsClient implements TvClient {
 
   // --- Pointer Input Socket Management ---
 
-  Future<void> _acquirePointerSocket() async {
-    if (_isAcquiringPointer || _pointerSocket != null || !isConnected) return;
-    _isAcquiringPointer = true;
+  Future<void> _acquirePointerSocket() {
+    if (_pointerSocket != null || !isConnected) {
+      return Future<void>.value();
+    }
+    if (_pointerAcquireFuture != null) {
+      return _pointerAcquireFuture!;
+    }
 
+    final future = _doAcquirePointerSocket();
+    _pointerAcquireFuture = future;
+    return future;
+  }
+
+  Future<void> _doAcquirePointerSocket() async {
     try {
       final res = await request(WebOsConstants.uriGetPointerInputSocket);
       final socketPath = res['socketPath'] as String?;
-      if (socketPath != null && socketPath.isNotEmpty) {
+      if (socketPath != null && socketPath.isNotEmpty && isConnected) {
         final socket = await WebSocket.connect(
           socketPath,
-          customClient: _createHttpClient(),
+          customClient: _getOrCreateHttpClient(),
         ).timeout(const Duration(seconds: 10));
+
+        if (!isConnected) {
+          await socket.close();
+          return;
+        }
 
         _pointerSocket = socket;
         socket.listen(
@@ -430,7 +499,7 @@ class WebOsClient implements TvClient {
     } catch (_) {
       // Pointer acquisition will be retried on next user command
     } finally {
-      _isAcquiringPointer = false;
+      _pointerAcquireFuture = null;
     }
   }
 

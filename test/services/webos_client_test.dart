@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lg_remote_control/client/webos_tv_client.dart';
 import 'package:lg_remote_control/models/remote_button.dart';
 import 'package:lg_remote_control/models/tv_connection_state.dart';
+import 'package:lg_remote_control/models/tv_device.dart';
+import 'package:lg_remote_control/services/device_storage.dart';
 import 'package:lg_remote_control/services/webos_client.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/mock_tv_server.dart';
-import 'dart:io';
 
 void main() {
   HttpOverrides.global = null;
@@ -416,6 +420,208 @@ void main() {
       expect(client.clientKey, equals(server.registeredKey));
 
       await client.disconnect();
+      client.dispose();
+    });
+  });
+
+  group('Custom Port & WebOsTvClient Port Forwarding Tests', () {
+    test(
+        'WebOsClient.connect honors custom port and isSecure override over default constructor port',
+        () async {
+      await server.start(useTls: false);
+
+      // Default constructor uses port 3001 and isSecure: true
+      final client = WebOsClient(
+        autoReconnect: false,
+        defaultTimeout: const Duration(seconds: 3),
+      );
+
+      await client.connect(
+        '127.0.0.1',
+        port: server.port,
+        isSecure: false,
+      );
+
+      expect(client.isConnected, isTrue);
+      expect(client.currentDevice?.port, equals(server.port));
+
+      await client.disconnect();
+      client.dispose();
+    });
+
+    test('WebOsTvClient.connect forwards device.port to WebOsClient', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = DeviceStorage(prefs: prefs);
+
+      await server.start(useTls: false);
+
+      // Construct WebOsClient with default port 3001 (different from server.port)
+      final rawClient = WebOsClient(
+        storage: storage,
+        isSecure: false,
+        autoReconnect: false,
+        defaultTimeout: const Duration(seconds: 3),
+      );
+      final tvClient = WebOsTvClient(
+        webOsClient: rawClient,
+        storage: storage,
+      );
+
+      await tvClient.connect(
+        TvDevice(
+          id: 'custom-port-tv',
+          name: 'Custom Port TV',
+          host: '127.0.0.1',
+          port: server.port,
+        ),
+      );
+
+      expect(rawClient.isConnected, isTrue);
+      expect(rawClient.currentDevice?.port, equals(server.port));
+
+      await tvClient.disconnect();
+      tvClient.dispose();
+    });
+  });
+
+  group('Pairing Error State & Stale ClientKey Recovery Tests', () {
+    test(
+        'Pairing rejection keeps state as error without triggering auto-reconnect loop',
+        () async {
+      server.rejectPairing = true;
+      await server.start(useTls: false);
+
+      final client = WebOsClient(
+        port: server.port,
+        isSecure: false,
+        autoReconnect: true,
+        defaultTimeout: const Duration(seconds: 2),
+      );
+
+      final states = <TvConnectionState>[];
+      final sub = client.stateStream.listen(states.add);
+
+      await expectLater(
+        client.connect('127.0.0.1'),
+        throwsA(isA<Exception>()),
+      );
+
+      // Wait longer than initial socket close & reconnect backoff window
+      await Future.delayed(const Duration(milliseconds: 1200));
+
+      expect(client.currentState, equals(TvConnectionState.error));
+      expect(states.last, equals(TvConnectionState.error));
+      expect(server.receivedRegistrations.length, equals(1));
+
+      await sub.cancel();
+      client.dispose();
+    });
+
+    test(
+        '403 registration error clears stale clientKey from memory and storage so retry pairs cleanly',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = DeviceStorage(prefs: prefs);
+      await storage.saveClientKey('127.0.0.1', 'revoked_stale_key');
+
+      await server.start(useTls: false);
+
+      final client = WebOsClient(
+        storage: storage,
+        port: server.port,
+        isSecure: false,
+        autoReconnect: false,
+        defaultTimeout: const Duration(seconds: 3),
+      );
+
+      // First attempt uses stale key and gets 403 Forbidden
+      await expectLater(
+        client.connect('127.0.0.1'),
+        throwsA(isA<Exception>()),
+      );
+
+      // Give async storage deletion a tick to complete
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(client.currentState, equals(TvConnectionState.error));
+      expect(client.clientKey, isNull);
+      expect(await storage.loadClientKey('127.0.0.1'), isNull);
+
+      // Subsequent connect should succeed with fresh pairing prompt
+      await client.connect('127.0.0.1');
+      expect(client.isConnected, isTrue);
+      expect(client.clientKey, equals(server.registeredKey));
+      expect(
+          await storage.loadClientKey('127.0.0.1'), equals(server.registeredKey));
+
+      await client.disconnect();
+      client.dispose();
+    });
+  });
+
+  group('Pointer Socket Race & Resource Cleanup Tests', () {
+    test(
+        'Immediate concurrent sendButton calls after connect await shared pointer acquisition without StateError',
+        () async {
+      server.responseDelay = const Duration(milliseconds: 60);
+      await server.start(useTls: false);
+
+      final client = WebOsClient(
+        port: server.port,
+        isSecure: false,
+        autoReconnect: false,
+        defaultTimeout: const Duration(seconds: 3),
+      );
+
+      await client.connect('127.0.0.1');
+
+      // Immediately dispatch buttons without sleeping while background pointer acquisition is in flight
+      await Future.wait([
+        client.sendButton(RemoteButton.up),
+        client.sendButton(RemoteButton.down),
+      ]);
+
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(server.receivedButtons, containsAll(['UP', 'DOWN']));
+      final pointerRequests = server.receivedRequests.where((r) =>
+          r['uri'] ==
+          'ssap://com.webos.service.networkinput/getPointerInputSocket');
+      expect(pointerRequests.length, equals(1));
+
+      await client.disconnect();
+      client.dispose();
+    });
+
+    test('Disconnect closes active SSAP subscription streams cleanly',
+        () async {
+      await server.start(useTls: false);
+
+      final client = WebOsClient(
+        port: server.port,
+        isSecure: false,
+        autoReconnect: false,
+      );
+
+      await client.connect('127.0.0.1');
+
+      final subDone = Completer<void>();
+      final subscription = client
+          .subscribe('ssap://audio/getVolume')
+          .listen((_) {}, onDone: () {
+        if (!subDone.isCompleted) subDone.complete();
+      });
+
+      await client.disconnect();
+
+      await expectLater(
+        subDone.future.timeout(const Duration(seconds: 1)),
+        completes,
+      );
+
+      await subscription.cancel();
       client.dispose();
     });
   });
