@@ -76,7 +76,7 @@ class DpadWidget extends StatelessWidget {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.4),
+                    color: Colors.black.withValues(alpha: 0.4),
                     blurRadius: 16,
                     offset: const Offset(0, 6),
                   ),
@@ -224,15 +224,15 @@ class _DpadDirectionButtonState extends State<_DpadDirectionButton> {
           decoration: BoxDecoration(
             color: _isPressed
                 ? AppColors.dpadButtonActive
-                : AppColors.dpadButton.withOpacity(0.9),
+                : AppColors.dpadButton.withValues(alpha: 0.9),
             borderRadius: widget.borderRadius,
           ),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               borderRadius: widget.borderRadius,
-              splashColor: AppColors.accentCyan.withOpacity(0.25),
-              highlightColor: Colors.white.withOpacity(0.08),
+              splashColor: AppColors.accentCyan.withValues(alpha: 0.25),
+              highlightColor: Colors.white.withValues(alpha: 0.08),
               onTapDown: widget.enabled
                   ? (_) => setState(() => _isPressed = true)
                   : null,
@@ -297,7 +297,7 @@ class _CenterOkButtonState extends State<_CenterOkButton> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.5),
+                color: Colors.black.withValues(alpha: 0.5),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),
@@ -314,8 +314,8 @@ class _CenterOkButtonState extends State<_CenterOkButton> {
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
-              splashColor: AppColors.accentCyan.withOpacity(0.3),
-              highlightColor: Colors.white.withOpacity(0.1),
+              splashColor: AppColors.accentCyan.withValues(alpha: 0.3),
+              highlightColor: Colors.white.withValues(alpha: 0.1),
               onTapDown: widget.enabled
                   ? (_) => setState(() => _isPressed = true)
                   : null,

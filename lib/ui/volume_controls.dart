@@ -56,12 +56,12 @@ class VolumeControlsWidget extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: isMuted
-                          ? AppColors.powerRed.withOpacity(0.18)
+                          ? AppColors.powerRed.withValues(alpha: 0.18)
                           : AppColors.buttonSurface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isMuted
-                            ? AppColors.powerRed.withOpacity(0.5)
+                            ? AppColors.powerRed.withValues(alpha: 0.5)
                             : AppColors.buttonBorder,
                       ),
                     ),

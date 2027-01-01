@@ -185,6 +185,11 @@ class WebOsTvClient implements TvClient {
   Future<void> startDiscovery({
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    _discoveredDevices.clear();
+    if (!_discoveredDevicesController.isClosed) {
+      _discoveredDevicesController.add(List.unmodifiable(_discoveredDevices));
+    }
+
     _currentState = TvConnectionState.discovering;
     if (!_connectionStateController.isClosed) {
       _connectionStateController.add(_currentState);
