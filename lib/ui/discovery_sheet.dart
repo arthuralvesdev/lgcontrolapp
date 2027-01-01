@@ -343,16 +343,21 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.6,
-              color: c.textSecondary,
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
+                color: c.textSecondary,
+              ),
             ),
           ),
-          if (trailing != null)
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.sm),
             Text(
               trailing,
               style: TextStyle(
@@ -361,6 +366,7 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
                 fontWeight: FontWeight.w500,
               ),
             ),
+          ],
         ],
       ),
     );
