@@ -484,4 +484,80 @@ void main() {
       tvClient.dispose();
     });
   });
+
+  group('Pairing Error State & Stale ClientKey Recovery Tests', () {
+    test(
+        'Pairing rejection keeps state as error without triggering auto-reconnect loop',
+        () async {
+      server.rejectPairing = true;
+      await server.start(useTls: false);
+
+      final client = WebOsClient(
+        port: server.port,
+        isSecure: false,
+        autoReconnect: true,
+        defaultTimeout: const Duration(seconds: 2),
+      );
+
+      final states = <TvConnectionState>[];
+      final sub = client.stateStream.listen(states.add);
+
+      await expectLater(
+        client.connect('127.0.0.1'),
+        throwsA(isA<Exception>()),
+      );
+
+      // Wait longer than initial socket close & reconnect backoff window
+      await Future.delayed(const Duration(milliseconds: 1200));
+
+      expect(client.currentState, equals(TvConnectionState.error));
+      expect(states.last, equals(TvConnectionState.error));
+      expect(server.receivedRegistrations.length, equals(1));
+
+      await sub.cancel();
+      client.dispose();
+    });
+
+    test(
+        '403 registration error clears stale clientKey from memory and storage so retry pairs cleanly',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = DeviceStorage(prefs: prefs);
+      await storage.saveClientKey('127.0.0.1', 'revoked_stale_key');
+
+      await server.start(useTls: false);
+
+      final client = WebOsClient(
+        storage: storage,
+        port: server.port,
+        isSecure: false,
+        autoReconnect: false,
+        defaultTimeout: const Duration(seconds: 3),
+      );
+
+      // First attempt uses stale key and gets 403 Forbidden
+      await expectLater(
+        client.connect('127.0.0.1'),
+        throwsA(isA<Exception>()),
+      );
+
+      // Give async storage deletion a tick to complete
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(client.currentState, equals(TvConnectionState.error));
+      expect(client.clientKey, isNull);
+      expect(await storage.loadClientKey('127.0.0.1'), isNull);
+
+      // Subsequent connect should succeed with fresh pairing prompt
+      await client.connect('127.0.0.1');
+      expect(client.isConnected, isTrue);
+      expect(client.clientKey, equals(server.registeredKey));
+      expect(
+          await storage.loadClientKey('127.0.0.1'), equals(server.registeredKey));
+
+      await client.disconnect();
+      client.dispose();
+    });
+  });
 }

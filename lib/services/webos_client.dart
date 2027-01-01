@@ -59,6 +59,7 @@ class WebOsClient implements TvClient {
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
   bool _isManualDisconnect = false;
+  bool _suppressConnectionLoss = false;
 
   // Command Debouncing
   DateTime _lastButtonTime = DateTime.fromMillisecondsSinceEpoch(0);
@@ -175,6 +176,7 @@ class WebOsClient implements TvClient {
     Duration? timeout,
   }) async {
     _isManualDisconnect = false;
+    _suppressConnectionLoss = false;
     _reconnectTimer?.cancel();
     _heartbeatTimer?.cancel();
 
@@ -243,6 +245,7 @@ class WebOsClient implements TvClient {
       final effectiveTimeout = timeout ?? _pairingTimeout;
       await _pairingCompleter!.future.timeout(effectiveTimeout);
     } catch (e) {
+      _suppressConnectionLoss = true;
       _setState(TvConnectionState.error);
       await _cleanupSockets();
       rethrow;
@@ -305,6 +308,12 @@ class WebOsClient implements TvClient {
 
         if (type == 'error') {
           final errorMsg = map['error'] as String? ?? 'Pairing rejected';
+          _clientKey = null;
+          final storage = _storage;
+          final host = _host;
+          if (storage != null && host != null) {
+            storage.deleteClientKey(host);
+          }
           if (_pairingCompleter != null && !_pairingCompleter!.isCompleted) {
             _pairingCompleter!.completeError(Exception(errorMsg));
           }
@@ -348,12 +357,24 @@ class WebOsClient implements TvClient {
   }
 
   void _onMainSocketError(dynamic error) {
-    if (_isManualDisconnect) return;
+    if (_isManualDisconnect || _suppressConnectionLoss) return;
+    if (_pairingCompleter != null && !_pairingCompleter!.isCompleted) {
+      _pairingCompleter!.completeError(
+        error is Object ? error : Exception('Connection error'),
+      );
+      return;
+    }
     _handleConnectionLoss();
   }
 
   void _onMainSocketDone() {
-    if (_isManualDisconnect) return;
+    if (_isManualDisconnect || _suppressConnectionLoss) return;
+    if (_pairingCompleter != null && !_pairingCompleter!.isCompleted) {
+      _pairingCompleter!.completeError(
+        Exception('Connection closed during handshake'),
+      );
+      return;
+    }
     _handleConnectionLoss();
   }
 
