@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/tv_remote_controller.dart';
 import '../models/tv_key.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'connection_status_bar.dart';
 import 'discovery_sheet.dart';
@@ -11,16 +12,20 @@ import 'quick_actions.dart';
 import 'text_input_dialog.dart';
 import 'volume_controls.dart';
 
-/// Master mobile-first TV remote control user interface.
-/// Integrates D-Pad navigation, quick actions, power control, volume adjustment,
-/// media controls, text input, and reactive connection management.
+/// Master mobile-first iOS Craft TV remote control user interface.
+/// Integrates Live Activity connection pill, D-Pad clickpad, quick actions,
+/// power control, volume suite, media playback, keyboard input, and theme toggle.
 class RemoteScreen extends StatefulWidget {
   const RemoteScreen({
     super.key,
     required this.controller,
+    this.themeMode,
+    this.onCycleTheme,
   });
 
   final TvRemoteController controller;
+  final AppThemeMode? themeMode;
+  final VoidCallback? onCycleTheme;
 
   @override
   State<RemoteScreen> createState() => _RemoteScreenState();
@@ -33,89 +38,109 @@ class _RemoteScreenState extends State<RemoteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.craftColors;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.canvas,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final isCompact =
+                constraints.maxHeight < 700 || constraints.maxWidth < 380;
+            final sectionGap = isCompact ? AppSpacing.sm : AppSpacing.md;
+            final dpadSize = isCompact ? 204.0 : 236.0;
+            final quickBtnSize = isCompact ? 48.0 : 52.0;
+
             return SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: isCompact ? AppSpacing.sm : AppSpacing.md,
+              ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 24,
+                  minHeight:
+                      (constraints.maxHeight - (isCompact ? 16 : 24)).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Top App Bar / Connection Row
+                    // Top Bar: Live Activity Status Pill + Power Button
                     Column(
                       children: [
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Connection Status Bar
                             Expanded(
                               child: ConnectionStatusBar(
                                 controller: widget.controller,
                                 onTapOpenDiscovery: _openDiscoverySheet,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            // Power Button
+                            const SizedBox(width: AppSpacing.md),
                             PowerButton(
                               controller: widget.controller,
-                              size: 52,
+                              size: isCompact ? 48 : 52,
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        SizedBox(height: sectionGap),
 
-                        // Quick Actions Bar: Back, Home, Menu, Exit, Info
+                        // Quick Actions: Back, Home, Menu, Exit, Info
                         QuickActionsWidget(
                           controller: widget.controller,
-                          buttonSize: 52,
+                          buttonSize: quickBtnSize,
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: 12),
+                    SizedBox(height: sectionGap),
 
-                    // Center D-Pad Navigation Area
+                    // Center D-Pad Clickpad + Auxiliary Row
                     Column(
                       children: [
-                        // D-Pad navigation wheel
                         DpadWidget(
                           controller: widget.controller,
-                          size: 240,
+                          size: dpadSize,
                         ),
-                        const SizedBox(height: 12),
+                        SizedBox(height: sectionGap),
 
-                        // Auxiliary Action Row: Keyboard Text Input & Source/Input
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        // Auxiliary Row: Keyboard + Color Keys (+ optional Theme toggle)
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpacing.md,
+                          runSpacing: AppSpacing.sm,
                           children: [
                             TextInputButton(
                               controller: widget.controller,
-                              size: 50,
+                              size: isCompact ? 48 : 50,
                             ),
-                            const SizedBox(width: 16),
-                            _buildColorQuickButtons(),
+                            _buildColorQuickButtons(c),
+                            if (widget.onCycleTheme != null)
+                              _ThemeModeButton(
+                                mode: widget.themeMode ?? c.mode,
+                                onPressed: widget.onCycleTheme!,
+                              ),
                           ],
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: 12),
+                    SizedBox(height: sectionGap),
 
                     // Lower Section: Volume Suite & Media Playback
                     Column(
                       children: [
-                        // Volume controls with Vol Up, Vol Down, Mute, and Volume Slider
                         VolumeControlsWidget(controller: widget.controller),
-                        const SizedBox(height: 12),
-
-                        // Media Playback Controls
-                        MediaControlsWidget(controller: widget.controller),
+                        SizedBox(height: sectionGap),
+                        MediaControlsWidget(
+                          controller: widget.controller,
+                          buttonSize: isCompact ? 44 : 48,
+                        ),
                       ],
                     ),
                   ],
@@ -128,54 +153,174 @@ class _RemoteScreenState extends State<RemoteScreen> {
     );
   }
 
-  Widget _buildColorQuickButtons() {
+  Widget _buildColorQuickButtons(IosCraftColors c) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.buttonBorderSubtle),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.xl),
+        border: Border.all(color: c.cardBorder),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _colorDot(const Color(0xFFE53935), 'Red Key', TvKey.red),
-          const SizedBox(width: 8),
-          _colorDot(const Color(0xFF43A047), 'Green Key', TvKey.green),
-          const SizedBox(width: 8),
-          _colorDot(const Color(0xFFFDD835), 'Yellow Key', TvKey.yellow),
-          const SizedBox(width: 8),
-          _colorDot(const Color(0xFF1E88E5), 'Blue Key', TvKey.blue),
+          _ColorKeyButton(
+            color: c.colorKeyRed,
+            label: 'Red Key',
+            onPressed: () {
+              AppHaptics.selection();
+              widget.controller.sendKey(TvKey.red);
+            },
+          ),
+          _ColorKeyButton(
+            color: c.colorKeyGreen,
+            label: 'Green Key',
+            onPressed: () {
+              AppHaptics.selection();
+              widget.controller.sendKey(TvKey.green);
+            },
+          ),
+          _ColorKeyButton(
+            color: c.colorKeyYellow,
+            label: 'Yellow Key',
+            onPressed: () {
+              AppHaptics.selection();
+              widget.controller.sendKey(TvKey.yellow);
+            },
+          ),
+          _ColorKeyButton(
+            color: c.colorKeyBlue,
+            label: 'Blue Key',
+            onPressed: () {
+              AppHaptics.selection();
+              widget.controller.sendKey(TvKey.blue);
+            },
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _colorDot(Color color, String label, TvKey key) {
+/// Accessible >= 44x44 touch target for LG color keys with crisp iOS dot indicator.
+class _ColorKeyButton extends StatefulWidget {
+  const _ColorKeyButton({
+    required this.color,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final Color color;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  State<_ColorKeyButton> createState() => _ColorKeyButtonState();
+}
+
+class _ColorKeyButtonState extends State<_ColorKeyButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: Tooltip(
+        message: widget.label,
+        child: TactilePress(
+          isPressed: _isPressed,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              splashColor: widget.color.withValues(alpha: 0.2),
+              highlightColor: Colors.transparent,
+              onTapDown: (_) => setState(() => _isPressed = true),
+              onTapUp: (_) => setState(() => _isPressed = false),
+              onTapCancel: () => setState(() => _isPressed = false),
+              onTap: widget.onPressed,
+              child: SizedBox(
+                width: AppSpacing.minTouchTarget,
+                height: AppSpacing.minTouchTarget,
+                child: Center(
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: widget.color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact >= 44x44 appearance switcher cycling Dark -> OLED -> Light.
+class _ThemeModeButton extends StatefulWidget {
+  const _ThemeModeButton({
+    required this.mode,
+    required this.onPressed,
+  });
+
+  final AppThemeMode mode;
+  final VoidCallback onPressed;
+
+  @override
+  State<_ThemeModeButton> createState() => _ThemeModeButtonState();
+}
+
+class _ThemeModeButtonState extends State<_ThemeModeButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.craftColors;
+    final label = 'Appearance: ${widget.mode.label}';
+
     return Semantics(
       button: true,
       label: label,
       child: Tooltip(
-        message: label,
-        child: InkWell(
-          onTap: () {
-            AppHaptics.selection();
-            widget.controller.sendKey(key);
-          },
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            width: 20,
-            height: 20,
+        message: '$label (tap to switch)',
+        child: TactilePress(
+          isPressed: _isPressed,
+          child: AnimatedContainer(
+            duration: AppMotion.duration(context, AppMotion.fast),
+            curve: AppMotion.curve,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: color,
+              color: _isPressed ? c.controlPressed : c.surface,
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.35),
-                  blurRadius: 4,
-                  spreadRadius: 1,
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                splashColor: c.accentTint,
+                highlightColor: Colors.transparent,
+                onTapDown: (_) => setState(() => _isPressed = true),
+                onTapUp: (_) => setState(() => _isPressed = false),
+                onTapCancel: () => setState(() => _isPressed = false),
+                onTap: () {
+                  AppHaptics.selection();
+                  widget.onPressed();
+                },
+                child: Icon(
+                  widget.mode.icon,
+                  size: 20,
+                  color: c.iconPrimary,
                 ),
-              ],
+              ),
             ),
           ),
         ),

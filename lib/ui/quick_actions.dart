@@ -5,11 +5,13 @@ import 'remote_button.dart';
 
 /// Quick action buttons cluster for TV navigation:
 /// Back, Home, Menu, Exit, Info.
+/// Adapts button sizing on compact viewports to guarantee zero overflow
+/// while preserving >= 44x44 touch targets.
 class QuickActionsWidget extends StatelessWidget {
   const QuickActionsWidget({
     super.key,
     required this.controller,
-    this.buttonSize = 54.0,
+    this.buttonSize = 52.0,
     this.showLabels = true,
   });
 
@@ -19,63 +21,77 @@ class QuickActionsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.craftColors;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.remoteSurface.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.buttonBorderSubtle),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          // BACK
-          RemoteButton(
-            icon: Icons.arrow_back_rounded,
-            label: showLabels ? 'BACK' : null,
-            tooltip: 'Back',
-            size: buttonSize,
-            onPressed: controller.back,
-          ),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.xl),
+        border: Border.all(color: c.cardBorder),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxButton = ((constraints.maxWidth - 24) / 5)
+              .clamp(AppSpacing.minTouchTarget, buttonSize);
 
-          // HOME (highlighted accent)
-          RemoteButton(
-            icon: Icons.home_rounded,
-            label: showLabels ? 'HOME' : null,
-            tooltip: 'Home Dashboard',
-            size: buttonSize,
-            iconColor: AppColors.accentCyan,
-            borderColor: AppColors.buttonBorder,
-            onPressed: controller.home,
-          ),
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              // BACK
+              RemoteButton(
+                icon: Icons.arrow_back_rounded,
+                label: showLabels ? 'BACK' : null,
+                tooltip: 'Back',
+                size: maxButton,
+                onPressed: controller.back,
+              ),
 
-          // MENU
-          RemoteButton(
-            icon: Icons.menu_rounded,
-            label: showLabels ? 'MENU' : null,
-            tooltip: 'Quick Settings / Menu',
-            size: buttonSize,
-            onPressed: controller.menu,
-          ),
+              // HOME (tonal accent highlight)
+              RemoteButton(
+                icon: Icons.home_rounded,
+                label: showLabels ? 'HOME' : null,
+                tooltip: 'Home Dashboard',
+                size: maxButton,
+                backgroundColor: c.accentTint,
+                iconColor: c.accent,
+                textColor: c.accent,
+                borderColor: c.accent.withValues(alpha: 0.28),
+                onPressed: controller.home,
+              ),
 
-          // EXIT
-          RemoteButton(
-            icon: Icons.close_rounded,
-            label: showLabels ? 'EXIT' : null,
-            tooltip: 'Exit App',
-            size: buttonSize,
-            onPressed: controller.exit,
-          ),
+              // MENU
+              RemoteButton(
+                icon: Icons.menu_rounded,
+                label: showLabels ? 'MENU' : null,
+                tooltip: 'Quick Settings / Menu',
+                size: maxButton,
+                onPressed: controller.menu,
+              ),
 
-          // INFO
-          RemoteButton(
-            icon: Icons.info_outline_rounded,
-            label: showLabels ? 'INFO' : null,
-            tooltip: 'Program Info',
-            size: buttonSize,
-            onPressed: controller.info,
-          ),
-        ],
+              // EXIT
+              RemoteButton(
+                icon: Icons.close_rounded,
+                label: showLabels ? 'EXIT' : null,
+                tooltip: 'Exit App',
+                size: maxButton,
+                onPressed: controller.exit,
+              ),
+
+              // INFO
+              RemoteButton(
+                icon: Icons.info_outline_rounded,
+                label: showLabels ? 'INFO' : null,
+                tooltip: 'Program Info',
+                size: maxButton,
+                onPressed: controller.info,
+              ),
+            ],
+          );
+        },
       ),
     );
   }

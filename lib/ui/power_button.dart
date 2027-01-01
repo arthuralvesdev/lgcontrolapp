@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import '../controllers/tv_remote_controller.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 
-/// Power button with distinct red styling, active power toggle feedback,
-/// and accidental-press confirmation dialog.
+/// Power button with clear semantic destructive red styling when powered on,
+/// calm tonal standby state, tactile press scale, and accidental-press confirmation.
 class PowerButton extends StatefulWidget {
   const PowerButton({
     super.key,
     required this.controller,
-    this.size = 56.0,
+    this.size = 52.0,
     this.requireConfirmation = true,
   });
 
@@ -27,16 +28,32 @@ class _PowerButtonState extends State<PowerButton> {
     AppHaptics.mediumImpact();
 
     if (widget.requireConfirmation && widget.controller.isConnected) {
+      final c = context.craftColors;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: AppColors.cardSurface,
-          title: const Row(
+          backgroundColor: c.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            side: BorderSide(color: c.divider, width: 0.9),
+          ),
+          title: Row(
             children: [
-              Icon(Icons.power_settings_new_rounded,
-                  color: AppColors.powerRed, size: 28),
-              SizedBox(width: 12),
-              Text('Power Off TV?'),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: c.dangerTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.power_settings_new_rounded,
+                  color: c.danger,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              const Expanded(child: Text('Power Off TV?')),
             ],
           ),
           content: Text(
@@ -47,16 +64,27 @@ class _PowerButtonState extends State<PowerButton> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel',
-                  style: TextStyle(color: AppColors.textSecondary)),
+              child: Text(
+                'Cancel',
+                style: TextStyle(
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.powerRed,
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.danger,
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                ),
               ),
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Power Off'),
+              child: const Text(
+                'Power Off',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -74,67 +102,68 @@ class _PowerButtonState extends State<PowerButton> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.craftColors;
+    final effectiveSize =
+        widget.size.clamp(AppSpacing.minTouchTarget, 80.0);
+
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
         final isPoweredOn =
             widget.controller.isPowerOn && widget.controller.isConnected;
 
+        final bgColor = _isPressed
+            ? (isPoweredOn
+                ? c.danger.withValues(alpha: 0.28)
+                : c.controlPressed)
+            : (isPoweredOn ? c.dangerTint : c.surface);
+
+        final borderColor = isPoweredOn
+            ? c.danger.withValues(alpha: 0.45)
+            : c.cardBorder;
+
         return Semantics(
           button: true,
           label: isPoweredOn ? 'Power Off TV' : 'Power On TV',
           child: Tooltip(
             message: isPoweredOn ? 'Power Off' : 'Turn On (Wake-on-LAN)',
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              width: widget.size,
-              height: widget.size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _isPressed
-                    ? AppColors.powerRed.withValues(alpha: 0.3)
-                    : (isPoweredOn
-                        ? AppColors.powerBg
-                        : AppColors.buttonSurface),
-                border: Border.all(
-                  color:
-                      isPoweredOn ? AppColors.powerRed : AppColors.buttonBorder,
-                  width: 1.8,
+            child: TactilePress(
+              isPressed: _isPressed,
+              pressedScale: AppMotion.emphasisPressedScale,
+              child: AnimatedContainer(
+                duration: AppMotion.duration(context, AppMotion.fast),
+                curve: AppMotion.curve,
+                width: effectiveSize,
+                height: effectiveSize,
+                constraints: const BoxConstraints(
+                  minWidth: AppSpacing.minTouchTarget,
+                  minHeight: AppSpacing.minTouchTarget,
                 ),
-                boxShadow: isPoweredOn
-                    ? [
-                        BoxShadow(
-                          color: AppColors.powerRed.withValues(alpha: 0.4),
-                          blurRadius: 12,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  splashColor: AppColors.powerRed.withValues(alpha: 0.4),
-                  highlightColor: Colors.white.withValues(alpha: 0.1),
-                  onTapDown: (_) => setState(() => _isPressed = true),
-                  onTapUp: (_) => setState(() => _isPressed = false),
-                  onTapCancel: () => setState(() => _isPressed = false),
-                  onTap: _handlePowerPress,
-                  child: Center(
-                    child: Icon(
-                      Icons.power_settings_new_rounded,
-                      size: widget.size * 0.48,
-                      color: isPoweredOn
-                          ? AppColors.powerRed
-                          : AppColors.iconSecondary,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: bgColor,
+                  border: Border.all(
+                    color: borderColor,
+                    width: 1.0,
+                  ),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    splashColor: c.danger.withValues(alpha: 0.18),
+                    highlightColor: Colors.transparent,
+                    onTapDown: (_) => setState(() => _isPressed = true),
+                    onTapUp: (_) => setState(() => _isPressed = false),
+                    onTapCancel: () => setState(() => _isPressed = false),
+                    onTap: _handlePowerPress,
+                    child: Center(
+                      child: Icon(
+                        Icons.power_settings_new_rounded,
+                        size: effectiveSize * 0.46,
+                        color: isPoweredOn ? c.danger : c.iconSecondary,
+                      ),
                     ),
                   ),
                 ),

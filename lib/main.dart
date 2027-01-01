@@ -15,15 +15,8 @@ import 'ui/text_input_dialog.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Set system UI overlay style for immersive dark remote experience
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: AppColors.background,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
+  const initialMode = AppThemeMode.dark;
+  SystemChrome.setSystemUIOverlayStyle(AppTheme.overlayStyleFor(initialMode));
 
   final previewMode = Platform.environment['REMOTE_PREVIEW_MODE'];
   final TvClient client;
@@ -44,28 +37,53 @@ void main() async {
   runApp(LgRemoteApp(
     controller: controller,
     previewMode: previewMode,
+    initialThemeMode: initialMode,
   ));
 }
 
-class LgRemoteApp extends StatelessWidget {
+class LgRemoteApp extends StatefulWidget {
   const LgRemoteApp({
     super.key,
     required this.controller,
     this.previewMode,
+    this.initialThemeMode = AppThemeMode.dark,
   });
 
   final TvRemoteController controller;
   final String? previewMode;
+  final AppThemeMode initialThemeMode;
+
+  @override
+  State<LgRemoteApp> createState() => _LgRemoteAppState();
+}
+
+class _LgRemoteAppState extends State<LgRemoteApp> {
+  late AppThemeMode _themeMode;
+
+  @override
+  void initState() {
+    super.initState();
+    _themeMode = widget.initialThemeMode;
+  }
+
+  void _cycleThemeMode() {
+    setState(() {
+      _themeMode = _themeMode.next;
+    });
+    SystemChrome.setSystemUIOverlayStyle(AppTheme.overlayStyleFor(_themeMode));
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'LG TV Remote',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.forMode(_themeMode),
       home: RemoteAppHost(
-        controller: controller,
-        previewMode: previewMode,
+        controller: widget.controller,
+        previewMode: widget.previewMode,
+        themeMode: _themeMode,
+        onCycleTheme: _cycleThemeMode,
       ),
     );
   }
@@ -76,10 +94,14 @@ class RemoteAppHost extends StatefulWidget {
     super.key,
     required this.controller,
     this.previewMode,
+    this.themeMode = AppThemeMode.dark,
+    this.onCycleTheme,
   });
 
   final TvRemoteController controller;
   final String? previewMode;
+  final AppThemeMode themeMode;
+  final VoidCallback? onCycleTheme;
 
   @override
   State<RemoteAppHost> createState() => _RemoteAppHostState();
@@ -107,6 +129,7 @@ class _RemoteAppHostState extends State<RemoteAppHost> {
 
   void _triggerPreviewModal() {
     if (!mounted) return;
+    final c = context.craftColors;
     if (widget.previewMode == 'discovery') {
       DiscoverySheet.show(context, controller: widget.controller);
     } else if (widget.previewMode == 'keyboard') {
@@ -117,24 +140,24 @@ class _RemoteAppHostState extends State<RemoteAppHost> {
         builder: (ctx) => TvKeyboardBottomSheet(controller: widget.controller),
       );
     } else if (widget.previewMode == 'power') {
-      showDialog(
+      showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.cardSurface,
+          backgroundColor: c.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppColors.buttonBorder),
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            side: BorderSide(color: c.divider),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.power_settings_new_rounded, color: AppColors.powerRed),
-              SizedBox(width: 10),
-              Text('Power Off TV?'),
+              Icon(Icons.power_settings_new_rounded, color: c.danger),
+              const SizedBox(width: 10),
+              const Text('Power Off TV?'),
             ],
           ),
-          content: const Text(
+          content: Text(
             'Are you sure you want to turn off ArthurTV (OLED48C1PSA)?',
-            style: TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: c.textSecondary),
           ),
           actions: [
             TextButton(
@@ -143,7 +166,8 @@ class _RemoteAppHostState extends State<RemoteAppHost> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.powerRed,
+                backgroundColor: c.danger,
+                foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Turn Off'),
@@ -156,6 +180,10 @@ class _RemoteAppHostState extends State<RemoteAppHost> {
 
   @override
   Widget build(BuildContext context) {
-    return RemoteScreen(controller: widget.controller);
+    return RemoteScreen(
+      controller: widget.controller,
+      themeMode: widget.themeMode,
+      onCycleTheme: widget.onCycleTheme,
+    );
   }
 }
