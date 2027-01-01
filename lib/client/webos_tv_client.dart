@@ -6,6 +6,7 @@ import '../models/remote_button.dart';
 import '../models/tv_connection_state.dart' as core_state;
 import '../models/tv_device.dart';
 import '../models/tv_key.dart';
+import '../models/tv_volume.dart';
 import '../services/device_storage.dart';
 import '../services/ssdp_discovery.dart';
 import '../services/wake_on_lan.dart';
@@ -166,6 +167,9 @@ class WebOsTvClient implements TvClient {
 
   @override
   List<TvDevice> get discoveredDevices => List.unmodifiable(_discoveredDevices);
+
+  @override
+  Stream<TvVolume> get volumeStream => _webOsClient.volumeStream;
 
   /// The most recently targeted TV device for connection.
   TvDevice? get activeDevice => _activeDevice;

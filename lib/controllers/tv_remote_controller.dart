@@ -6,6 +6,7 @@ import '../client/tv_client.dart';
 import '../models/connection_state.dart';
 import '../models/tv_device.dart';
 import '../models/tv_key.dart';
+import '../models/tv_volume.dart';
 
 /// Abstract reactive controller interface decoupling Flutter UI from network protocol logic.
 abstract class TvRemoteController extends ChangeNotifier {
@@ -103,6 +104,7 @@ class DefaultTvRemoteController extends TvRemoteController {
 
   StreamSubscription<TvConnectionState>? _stateSub;
   StreamSubscription<List<TvDevice>>? _devicesSub;
+  StreamSubscription<TvVolume>? _volumeSub;
 
   TvConnectionState _connectionState = TvConnectionState.disconnected;
   String? _errorMessage;
@@ -145,6 +147,15 @@ class DefaultTvRemoteController extends TvRemoteController {
     _devicesSub = _client.discoveredDevicesStream.listen((devices) {
       _discoveredDevices = devices;
       notifyListeners();
+    });
+
+    _volumeSub = _client.volumeStream.listen((tvVolume) {
+      final clampedVolume = tvVolume.volume.clamp(0, 100);
+      if (_volume != clampedVolume || _isMuted != tvVolume.isMuted) {
+        _volume = clampedVolume;
+        _isMuted = tvVolume.isMuted;
+        notifyListeners();
+      }
     });
 
     _loadSavedDevices();
@@ -454,6 +465,7 @@ class DefaultTvRemoteController extends TvRemoteController {
     _disposed = true;
     _stateSub?.cancel();
     _devicesSub?.cancel();
+    _volumeSub?.cancel();
     super.dispose();
   }
 }

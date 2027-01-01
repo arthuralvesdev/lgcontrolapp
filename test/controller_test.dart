@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lg_remote_control/client/mock_tv_client.dart';
 import 'package:lg_remote_control/client/webos_tv_client.dart';
@@ -6,10 +7,13 @@ import 'package:lg_remote_control/models/connection_state.dart';
 import 'package:lg_remote_control/models/discovered_tv.dart';
 import 'package:lg_remote_control/models/tv_device.dart';
 import 'package:lg_remote_control/models/tv_key.dart';
+import 'package:lg_remote_control/models/tv_volume.dart';
 import 'package:lg_remote_control/services/device_storage.dart';
 import 'package:lg_remote_control/services/wake_on_lan.dart';
 import 'package:lg_remote_control/services/webos_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/mock_tv_server.dart';
 
 class _RecordingWolService extends WakeOnLanService {
   final List<({String mac, String? host})> woken = [];
@@ -223,6 +227,72 @@ void main() {
       expect(fakeRaw.connectedHosts, equals(['192.168.1.50']));
 
       tvClient.dispose();
+    });
+
+    test('Live volumeStream updates sync controller volume and mute state',
+        () async {
+      var notifyCount = 0;
+      controller.addListener(() => notifyCount++);
+
+      mockClient.emitVolume(const TvVolume(volume: 42, isMuted: true));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.volume, equals(42));
+      expect(controller.isMuted, isTrue);
+      expect(notifyCount, greaterThan(0));
+
+      mockClient.emitVolume(const TvVolume(volume: 15, isMuted: false));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.volume, equals(15));
+      expect(controller.isMuted, isFalse);
+    });
+
+    test(
+        'WebOsTvClient bridges WebOsClient.volumeStream to DefaultTvRemoteController live',
+        () async {
+      HttpOverrides.global = null;
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = DeviceStorage(prefs: prefs);
+
+      final server = MockTvServer();
+      await server.start(useTls: false);
+      addTearDown(server.stop);
+
+      final rawClient = WebOsClient(
+        storage: storage,
+        port: server.port,
+        isSecure: false,
+        autoReconnect: false,
+      );
+      final tvClient = WebOsTvClient(
+        webOsClient: rawClient,
+        storage: storage,
+      );
+      final liveController = DefaultTvRemoteController(
+        client: tvClient,
+        preferences: prefs,
+      );
+      addTearDown(() {
+        liveController.dispose();
+        tvClient.dispose();
+      });
+
+      await liveController.connect(TvDevice(
+        id: 'live-vol-tv',
+        name: 'Live Vol TV',
+        host: '127.0.0.1',
+        port: server.port,
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      // Push volume update from TV side
+      server.setVolume(67, muted: true);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(liveController.volume, equals(67));
+      expect(liveController.isMuted, isTrue);
     });
   });
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import '../models/connection_state.dart';
 import '../models/tv_device.dart';
 import '../models/tv_key.dart';
+import '../models/tv_volume.dart';
 import 'tv_client.dart';
 
 /// In-memory mock implementation of [TvClient] for UI testing, previews,
@@ -20,6 +21,7 @@ class MockTvClient implements TvClient {
   TvConnectionState _currentState;
   final _stateController = StreamController<TvConnectionState>.broadcast();
   final _devicesController = StreamController<List<TvDevice>>.broadcast();
+  final _volumeController = StreamController<TvVolume>.broadcast();
 
   List<TvDevice> _discovered = [];
   final List<TvKey> sentKeys = [];
@@ -42,6 +44,17 @@ class MockTvClient implements TvClient {
 
   @override
   List<TvDevice> get discoveredDevices => List.unmodifiable(_discovered);
+
+  @override
+  Stream<TvVolume> get volumeStream => _volumeController.stream;
+
+  void emitVolume(TvVolume tvVolume) {
+    volume = tvVolume.volume.clamp(0, 100);
+    isMuted = tvVolume.isMuted;
+    if (!_volumeController.isClosed) {
+      _volumeController.add(tvVolume);
+    }
+  }
 
   void setMockState(TvConnectionState state) {
     _currentState = state;
@@ -169,5 +182,6 @@ class MockTvClient implements TvClient {
   void dispose() {
     _stateController.close();
     _devicesController.close();
+    _volumeController.close();
   }
 }
