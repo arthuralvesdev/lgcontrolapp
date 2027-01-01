@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 
-/// Touch-friendly ergonomic button built specifically for remote control surfaces.
-/// Enforces minimum 48x48 touch targets, accessible contrast, and tactile feedback.
+/// Touch-friendly ergonomic button built for iOS Craft remote control surfaces.
+/// Enforces Apple HIG >= 44x44 touch targets, theme-reactive tonal contrast,
+/// tactile press scale (respecting reduced motion), and semantic haptics.
 class RemoteButton extends StatefulWidget {
   const RemoteButton({
     super.key,
@@ -11,7 +13,7 @@ class RemoteButton extends StatefulWidget {
     this.label,
     this.child,
     this.tooltip,
-    this.size = 56.0,
+    this.size = 54.0,
     this.width,
     this.height,
     this.isCircle = true,
@@ -64,29 +66,37 @@ class _RemoteButtonState extends State<RemoteButton> {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveWidth = widget.width ?? widget.size;
-    final effectiveHeight = widget.height ?? widget.size;
+    final c = context.craftColors;
+    final effectiveWidth =
+        (widget.width ?? widget.size).clamp(AppSpacing.minTouchTarget, 240.0);
+    final effectiveHeight =
+        (widget.height ?? widget.size).clamp(AppSpacing.minTouchTarget, 240.0);
 
     final effectiveRadius = widget.isCircle
         ? BorderRadius.circular(effectiveWidth / 2)
-        : (widget.borderRadius ?? BorderRadius.circular(16));
+        : (widget.borderRadius ?? BorderRadius.circular(AppRadii.md));
 
-    final effectiveBg = widget.isActive
-        ? (widget.activeColor ?? AppColors.primary)
-        : (widget.backgroundColor ?? AppColors.buttonSurface);
+    final activeAccent = widget.activeColor ?? c.accent;
+    final baseBg = widget.isActive
+        ? activeAccent
+        : (widget.backgroundColor ?? c.control);
+
+    final pressedBg = widget.isActive
+        ? activeAccent.withValues(alpha: 0.86)
+        : (widget.backgroundColor != null
+            ? Color.lerp(widget.backgroundColor!, c.controlPressed, 0.35)!
+            : c.controlPressed);
 
     final effectiveBorder = widget.borderColor ??
-        (widget.isActive
-            ? (widget.activeColor ?? AppColors.primary)
-            : AppColors.buttonBorder);
+        (widget.isActive ? activeAccent : c.cardBorder);
 
     final effectiveIconColor = widget.isActive
-        ? Colors.white
-        : (widget.iconColor ?? AppColors.iconPrimary);
+        ? c.onAccent
+        : (widget.iconColor ?? c.iconPrimary);
 
     final effectiveTextColor = widget.isActive
-        ? Colors.white
-        : (widget.textColor ?? AppColors.textPrimary);
+        ? c.onAccent
+        : (widget.textColor ?? c.textPrimary);
 
     Widget content;
     if (widget.child != null) {
@@ -96,7 +106,7 @@ class _RemoteButtonState extends State<RemoteButton> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(widget.icon, color: effectiveIconColor, size: 20),
+          Icon(widget.icon, color: effectiveIconColor, size: 19),
           const SizedBox(height: 2),
           Text(
             widget.label!,
@@ -105,7 +115,7 @@ class _RemoteButtonState extends State<RemoteButton> {
               fontSize: 9.5,
               height: 1.1,
               fontWeight: FontWeight.w600,
-              letterSpacing: 0.3,
+              letterSpacing: 0.2,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -113,7 +123,7 @@ class _RemoteButtonState extends State<RemoteButton> {
         ],
       );
     } else if (widget.icon != null) {
-      content = Icon(widget.icon, color: effectiveIconColor, size: 24);
+      content = Icon(widget.icon, color: effectiveIconColor, size: 22);
     } else {
       content = Text(
         widget.label!,
@@ -121,60 +131,54 @@ class _RemoteButtonState extends State<RemoteButton> {
           color: effectiveTextColor,
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
+          letterSpacing: 0.2,
         ),
       );
     }
 
-    Widget button = AnimatedContainer(
-      duration: const Duration(milliseconds: 100),
-      width: effectiveWidth,
-      height: effectiveHeight,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      decoration: BoxDecoration(
-        color: _isPressed
-            ? (widget.backgroundColor ?? AppColors.buttonSurfaceHover)
-            : effectiveBg,
-        borderRadius: effectiveRadius,
-        border: Border.all(
-          color: _isPressed ? AppColors.accentCyan : effectiveBorder,
-          width: 1.2,
+    Widget button = TactilePress(
+      isPressed: _isPressed,
+      child: AnimatedContainer(
+        duration: AppMotion.duration(context, AppMotion.fast),
+        curve: AppMotion.curve,
+        width: effectiveWidth,
+        height: effectiveHeight,
+        constraints: const BoxConstraints(
+          minWidth: AppSpacing.minTouchTarget,
+          minHeight: AppSpacing.minTouchTarget,
         ),
-        boxShadow: widget.isActive
-            ? [
-                BoxShadow(
-                  color: (widget.activeColor ?? AppColors.primary)
-                      .withValues(alpha: 0.35),
-                  blurRadius: 10,
-                  spreadRadius: 1,
-                )
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                )
-              ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+        decoration: BoxDecoration(
+          color: _isPressed ? pressedBg : baseBg,
           borderRadius: effectiveRadius,
-          splashColor:
-              (widget.activeColor ?? AppColors.accentCyan).withValues(alpha: 0.2),
-          highlightColor: Colors.white.withValues(alpha: 0.05),
-          onTapDown: (_) => setState(() => _isPressed = true),
-          onTapUp: (_) => setState(() => _isPressed = false),
-          onTapCancel: () => setState(() => _isPressed = false),
-          onTap: widget.onPressed != null ? _handleTap : null,
-          child: Padding(
-            padding: widget.padding ??
-                const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: content,
+          border: Border.all(
+            color: _isPressed
+                ? (widget.isActive ? activeAccent : c.divider)
+                : effectiveBorder,
+            width: 0.9,
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: effectiveRadius,
+            splashColor: activeAccent.withValues(alpha: 0.14),
+            highlightColor: Colors.transparent,
+            onTapDown: widget.onPressed != null
+                ? (_) => setState(() => _isPressed = true)
+                : null,
+            onTapUp: widget.onPressed != null
+                ? (_) => setState(() => _isPressed = false)
+                : null,
+            onTapCancel: () => setState(() => _isPressed = false),
+            onTap: widget.onPressed != null ? _handleTap : null,
+            child: Padding(
+              padding: widget.padding ??
+                  const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: content,
+                ),
               ),
             ),
           ),

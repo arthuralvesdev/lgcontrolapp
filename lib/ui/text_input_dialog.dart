@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import '../controllers/tv_remote_controller.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'remote_button.dart';
 
-/// Button and interactive dialog/bottom sheet for transmitting text input
+/// Button and iOS Craft modal bottom sheet for transmitting text input
 /// to an on-screen TV search or input field.
 class TextInputButton extends StatelessWidget {
   const TextInputButton({
     super.key,
     required this.controller,
-    this.size = 54.0,
+    this.size = 50.0,
   });
 
   final TvRemoteController controller;
@@ -37,7 +38,8 @@ class TextInputButton extends StatelessWidget {
   }
 }
 
-/// Bottom sheet interface for typing and sending text to the TV.
+/// Bottom sheet interface for typing and sending text to the TV,
+/// featuring calm inline confirmation feedback instead of snackbar spam.
 class TvKeyboardBottomSheet extends StatefulWidget {
   const TvKeyboardBottomSheet({
     super.key,
@@ -54,12 +56,15 @@ class _TvKeyboardBottomSheetState extends State<TvKeyboardBottomSheet> {
   final TextEditingController _textController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   bool _isSending = false;
+  String? _lastSentText;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusNode.requestFocus();
+      if (mounted) {
+        _focusNode.requestFocus();
+      }
     });
   }
 
@@ -72,7 +77,7 @@ class _TvKeyboardBottomSheetState extends State<TvKeyboardBottomSheet> {
 
   Future<void> _handleSend() async {
     final text = _textController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _isSending) return;
 
     AppHaptics.mediumImpact();
     setState(() => _isSending = true);
@@ -80,116 +85,177 @@ class _TvKeyboardBottomSheetState extends State<TvKeyboardBottomSheet> {
     await widget.controller.sendText(text);
 
     if (mounted) {
-      setState(() => _isSending = false);
+      setState(() {
+        _isSending = false;
+        _lastSentText = text;
+      });
       _textController.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Sent "$text" to TV'),
-          backgroundColor: AppColors.cardSurfaceElevated,
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.craftColors;
     final mediaQuery = MediaQuery.of(context);
 
     return Container(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
-        bottom: mediaQuery.viewInsets.bottom + 20,
+        left: AppSpacing.xl,
+        right: AppSpacing.xl,
+        top: AppSpacing.md,
+        bottom: mediaQuery.viewInsets.bottom + AppSpacing.xl,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.remoteSurface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadii.sheet),
+        ),
         border: Border(
-          top: BorderSide(color: AppColors.buttonBorder, width: 1.5),
+          top: BorderSide(color: c.divider, width: 0.9),
         ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Drag handle
+          // iOS sheet drag handle
           Center(
             child: Container(
-              width: 44,
-              height: 4,
+              width: 36,
+              height: 5,
               decoration: BoxDecoration(
-                color: AppColors.buttonBorder,
-                borderRadius: BorderRadius.circular(2),
+                color: c.divider,
+                borderRadius: BorderRadius.circular(AppRadii.pill),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
 
           // Header
           Row(
             children: [
-              const Icon(Icons.keyboard_alt_rounded,
-                  color: AppColors.accentCyan, size: 24),
-              const SizedBox(width: 12),
-              const Expanded(
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: c.accentTint,
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                ),
+                child: Icon(
+                  Icons.keyboard_alt_rounded,
+                  color: c.accent,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
                 child: Text(
                   'Send Text to TV',
                   style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                    color: c.textPrimary,
                   ),
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close_rounded,
-                    color: AppColors.iconSecondary),
+                constraints: const BoxConstraints(
+                  minWidth: AppSpacing.minTouchTarget,
+                  minHeight: AppSpacing.minTouchTarget,
+                ),
+                tooltip: 'Close keyboard',
+                icon: Icon(Icons.close_rounded, color: c.iconSecondary),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
+
+          // Inline confirmation pill (AffectUI: no snackbar spam)
+          AnimatedSwitcher(
+            duration: AppMotion.duration(context, AppMotion.standard),
+            switchInCurve: AppMotion.curve,
+            switchOutCurve: AppMotion.curve,
+            child: _lastSentText != null
+                ? Container(
+                    key: ValueKey(_lastSentText),
+                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.successTint,
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 16,
+                          color: c.success,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Sent "$_lastSentText" to TV',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: c.isLight ? c.textPrimary : c.success,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(key: ValueKey('no-sent-feedback')),
+          ),
 
           // Text Field
           TextField(
             controller: _textController,
             focusNode: _focusNode,
             autofocus: true,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: c.textPrimary,
               fontSize: 16,
             ),
-            cursorColor: AppColors.accentCyan,
+            cursorColor: c.accent,
             decoration: InputDecoration(
               hintText: 'Type search query or text...',
-              hintStyle: const TextStyle(color: AppColors.textMuted),
+              hintStyle: TextStyle(color: c.textMuted),
               filled: true,
-              fillColor: AppColors.cardSurface,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              fillColor: c.inset,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: 14,
+              ),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: AppColors.buttonBorder),
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(color: c.cardBorder),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: AppColors.buttonBorder),
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(color: c.cardBorder),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide:
-                    const BorderSide(color: AppColors.accentCyan, width: 2),
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                borderSide: BorderSide(color: c.accent, width: 1.5),
               ),
               suffixIcon: ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _textController,
                 builder: (context, value, _) {
                   return value.text.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.clear_rounded,
-                              color: AppColors.iconSecondary),
+                          tooltip: 'Clear text',
+                          icon: Icon(
+                            Icons.clear_rounded,
+                            color: c.iconSecondary,
+                          ),
                           onPressed: () => _textController.clear(),
                         )
                       : const SizedBox.shrink();
@@ -198,51 +264,57 @@ class _TvKeyboardBottomSheetState extends State<TvKeyboardBottomSheet> {
             ),
             onSubmitted: (_) => _handleSend(),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
 
-          // Action buttons: Send + Clear
+          // Action buttons: Clear (tonal) + Send to TV (primary)
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
-                    side: const BorderSide(color: AppColors.buttonBorder),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.control,
+                    foregroundColor: c.textPrimary,
+                    minimumSize: const Size(0, 48),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
                     ),
                   ),
-                  onPressed: () => _textController.clear(),
-                  child: const Text('Clear'),
+                  onPressed: () {
+                    _textController.clear();
+                    setState(() => _lastSentText = null);
+                  },
+                  child: const Text(
+                    'Clear',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 flex: 2,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentCyan,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.accent,
+                    foregroundColor: c.onAccent,
+                    minimumSize: const Size(0, 48),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppRadii.md),
                     ),
                   ),
                   onPressed: _isSending ? null : _handleSend,
                   icon: _isSending
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.black,
+                            color: c.onAccent,
                           ),
                         )
-                      : const Icon(Icons.send_rounded, size: 20),
+                      : const Icon(Icons.send_rounded, size: 18),
                   label: Text(
                     _isSending ? 'Sending...' : 'Send to TV',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ),

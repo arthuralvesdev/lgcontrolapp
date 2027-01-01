@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../controllers/tv_remote_controller.dart';
 import '../models/connection_state.dart';
 import '../models/tv_device.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 
-/// Discovery and connection bottom sheet modal for scanning the local network
-/// or manually entering an IP address to pair with an LG webOS TV.
+/// iOS Settings Inset Grouped–inspired discovery and connection sheet for
+/// scanning the local network or manually entering an IPv4 address.
 class DiscoverySheet extends StatefulWidget {
   const DiscoverySheet({
     super.key,
@@ -115,7 +116,9 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.craftColors;
     final mediaQuery = MediaQuery.of(context);
+    final reduced = AppMotion.isReduced(context);
 
     return AnimatedBuilder(
       animation: widget.controller,
@@ -131,65 +134,84 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
             maxHeight: mediaQuery.size.height * 0.88,
           ),
           padding: EdgeInsets.only(
-            bottom: mediaQuery.viewInsets.bottom + 16,
+            bottom: mediaQuery.viewInsets.bottom + AppSpacing.lg,
           ),
-          decoration: const BoxDecoration(
-            color: AppColors.remoteSurface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          decoration: BoxDecoration(
+            color: c.canvas,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadii.sheet),
+            ),
             border: Border(
-              top: BorderSide(color: AppColors.buttonBorder, width: 1.5),
+              top: BorderSide(color: c.divider, width: 0.9),
             ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Drag Handle
-              const SizedBox(height: 12),
+              // iOS Drag Handle
+              const SizedBox(height: 10),
               Center(
                 child: Container(
-                  width: 44,
-                  height: 4,
+                  width: 36,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: AppColors.buttonBorder,
-                    borderRadius: BorderRadius.circular(2),
+                    color: c.divider,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
 
               // Sheet Header
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                 child: Row(
                   children: [
-                    const Icon(Icons.wifi_tethering_rounded,
-                        color: AppColors.accentCyan, size: 26),
-                    const SizedBox(width: 12),
-                    const Expanded(
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: c.accentTint,
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                      ),
+                      child: Icon(
+                        Icons.wifi_tethering_rounded,
+                        color: c.accent,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
                       child: Text(
                         'Connect to LG TV',
                         style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.3,
+                          color: c.textPrimary,
                         ),
                       ),
                     ),
-                    // Rescan button
                     IconButton(
+                      constraints: const BoxConstraints(
+                        minWidth: AppSpacing.minTouchTarget,
+                        minHeight: AppSpacing.minTouchTarget,
+                      ),
                       tooltip: 'Scan for TVs',
-                      icon: isDiscovering
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
+                      icon: isDiscovering && !reduced
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: AppColors.accentCyan,
+                                color: c.accent,
                               ),
                             )
-                          : const Icon(Icons.refresh_rounded,
-                              color: AppColors.accentCyan),
+                          : Icon(
+                              Icons.refresh_rounded,
+                              color: isDiscovering ? c.textMuted : c.accent,
+                            ),
                       onPressed: isDiscovering
                           ? null
                           : () {
@@ -198,69 +220,77 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
                             },
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded,
-                          color: AppColors.iconSecondary),
+                      constraints: const BoxConstraints(
+                        minWidth: AppSpacing.minTouchTarget,
+                        minHeight: AppSpacing.minTouchTarget,
+                      ),
+                      tooltip: 'Close',
+                      icon: Icon(Icons.close_rounded, color: c.iconSecondary),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
               ),
-              const Divider(color: AppColors.buttonBorderSubtle, height: 24),
+              Divider(color: c.divider, height: AppSpacing.lg),
 
-              // Scrollable Content
+              // Scrollable Inset Grouped Content
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (_connectionError != null)
-                        _buildConnectionErrorBanner(_connectionError!),
+                        _buildConnectionErrorBanner(c, _connectionError!),
 
-                      // Active Connected Device Banner (if connected)
                       if (activeDevice != null &&
                           connectionState == TvConnectionState.connected)
-                        _buildActiveConnectedCard(activeDevice),
+                        _buildActiveConnectedCard(c, activeDevice),
 
                       // Section 1: Discovered TVs
                       _buildSectionHeader(
+                        c,
                         title: 'DISCOVERED ON NETWORK',
                         trailing: isDiscovering
                             ? 'Scanning...'
                             : '${discovered.length} found',
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
 
                       if (isDiscovering && discovered.isEmpty)
-                        _buildScanningPlaceholder()
+                        _buildScanningPlaceholder(c, reduced)
                       else if (discovered.isEmpty)
-                        _buildEmptyDiscoveredPlaceholder()
+                        _buildEmptyDiscoveredPlaceholder(c)
                       else
                         ...discovered.map((device) => _buildDeviceCard(
+                              c,
                               device: device,
                               isActive: activeDevice?.id == device.id &&
                                   connectionState.isConnected,
                             )),
 
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.xl),
 
                       // Section 2: Saved / Recent TVs
                       if (saved.isNotEmpty) ...[
                         _buildSectionHeader(
+                          c,
                           title: 'SAVED / RECENT TVS',
                           trailing: '${saved.length} saved',
                         ),
-                        const SizedBox(height: 8),
-                        ...saved.map((device) => _buildSavedDeviceCard(device)),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.sm),
+                        ...saved.map((device) => _buildSavedDeviceCard(c, device)),
+                        const SizedBox(height: AppSpacing.xl),
                       ],
 
                       // Section 3: Manual IP Entry
-                      _buildSectionHeader(title: 'MANUAL IP CONNECTION'),
-                      const SizedBox(height: 10),
-                      _buildManualIpForm(),
+                      _buildSectionHeader(c, title: 'MANUAL IP CONNECTION'),
+                      const SizedBox(height: AppSpacing.sm),
+                      _buildManualIpForm(c),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpacing.xl),
                     ],
                   ),
                 ),
@@ -272,26 +302,29 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
     );
   }
 
-  Widget _buildConnectionErrorBanner(String message) {
+  Widget _buildConnectionErrorBanner(IosCraftColors c, String message) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
-        color: AppColors.statusError.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.statusError.withValues(alpha: 0.7)),
+        color: c.dangerTint,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: c.danger.withValues(alpha: 0.45)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded,
-              color: AppColors.statusError, size: 22),
+          Icon(Icons.error_outline_rounded, color: c.danger, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: c.textPrimary,
                 fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
@@ -300,120 +333,155 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
     );
   }
 
-  Widget _buildSectionHeader({required String title, String? trailing}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.0,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        if (trailing != null)
-          Text(
-            trailing,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.accentCyan,
-              fontWeight: FontWeight.w500,
+  Widget _buildSectionHeader(
+    IosCraftColors c, {
+    required String title,
+    String? trailing,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
+                color: c.textSecondary,
+              ),
             ),
           ),
-      ],
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              trailing,
+              style: TextStyle(
+                fontSize: 12,
+                color: c.accent,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _buildActiveConnectedCard(TvDevice device) {
+  Widget _buildActiveConnectedCard(IosCraftColors c, TvDevice device) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: AppSpacing.xl),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.statusConnected.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.statusConnected.withValues(alpha: 0.6)),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: c.success.withValues(alpha: 0.45)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle_rounded,
-              color: AppColors.statusConnected, size: 28),
-          const SizedBox(width: 14),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: c.successTint,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.check_circle_rounded,
+              color: c.success,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   device.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Connected via ${device.host}:${device.port}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.statusConnected,
+                    color: c.success,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.powerRed,
-              side: const BorderSide(color: AppColors.powerRed),
+          const SizedBox(width: AppSpacing.sm),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              backgroundColor: c.dangerTint,
+              foregroundColor: c.danger,
+              minimumSize: const Size(0, AppSpacing.minTouchTarget),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadii.md),
               ),
             ),
             onPressed: () {
               AppHaptics.lightImpact();
               widget.controller.disconnect();
             },
-            child: const Text('Disconnect'),
+            child: const Text(
+              'Disconnect',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildScanningPlaceholder() {
+  Widget _buildScanningPlaceholder(IosCraftColors c, bool reduced) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.buttonBorderSubtle),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: c.cardBorder),
       ),
-      child: const Center(
+      child: Center(
         child: Column(
           children: [
-            SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: AppColors.accentCyan,
-              ),
-            ),
-            SizedBox(height: 12),
+            if (!reduced)
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: c.accent,
+                ),
+              )
+            else
+              Icon(Icons.wifi_find_rounded, size: 28, color: c.accent),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Scanning Wi-Fi for LG TVs...',
               style: TextStyle(
                 fontSize: 14,
-                color: AppColors.textSecondary,
+                color: c.textPrimary,
                 fontWeight: FontWeight.w500,
               ),
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 4),
             Text(
               'Make sure TV is turned on and on the same network',
-              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: c.textMuted),
+              textAlign: TextAlign.center,
             ),
           ],
         ),
@@ -421,39 +489,44 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
     );
   }
 
-  Widget _buildEmptyDiscoveredPlaceholder() {
+  Widget _buildEmptyDiscoveredPlaceholder(IosCraftColors c) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.buttonBorderSubtle),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: c.cardBorder),
       ),
       child: Center(
         child: Column(
           children: [
-            const Icon(Icons.tv_off_rounded,
-                size: 32, color: AppColors.textMuted),
-            const SizedBox(height: 8),
-            const Text(
+            Icon(Icons.tv_off_rounded, size: 28, color: c.textMuted),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
               'No TVs detected automatically',
               style: TextStyle(
                 fontSize: 14,
-                color: AppColors.textSecondary,
+                color: c.textPrimary,
                 fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Try entering the TV IP address manually below',
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: c.textMuted),
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 12),
-            TextButton.icon(
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.tonalIcon(
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Scan Again'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.accentCyan,
+              style: FilledButton.styleFrom(
+                backgroundColor: c.accentTint,
+                foregroundColor: c.accent,
+                minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                ),
               ),
               onPressed: () {
                 AppHaptics.lightImpact();
@@ -466,95 +539,112 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
     );
   }
 
-  Widget _buildDeviceCard({
+  Widget _buildDeviceCard(
+    IosCraftColors c, {
     required TvDevice device,
     required bool isActive,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: isActive ? AppColors.cardSurfaceElevated : AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(18),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
         border: Border.all(
-          color: isActive ? AppColors.statusConnected : AppColors.buttonBorder,
-          width: isActive ? 1.5 : 1.0,
+          color: isActive ? c.success.withValues(alpha: 0.5) : c.cardBorder,
+          width: 1.0,
         ),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: 6,
+        ),
         leading: Container(
-          width: 44,
-          height: 44,
+          width: 42,
+          height: 42,
           decoration: BoxDecoration(
-            color: AppColors.buttonSurface,
-            borderRadius: BorderRadius.circular(12),
+            color: isActive ? c.successTint : c.control,
+            borderRadius: BorderRadius.circular(AppRadii.sm),
           ),
           child: Icon(
             Icons.tv_rounded,
-            color: isActive ? AppColors.statusConnected : AppColors.iconPrimary,
+            color: isActive ? c.success : c.iconPrimary,
           ),
         ),
         title: Text(
           device.name,
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
             fontSize: 15,
-            color: AppColors.textPrimary,
+            color: c.textPrimary,
           ),
         ),
         subtitle: Text(
           '${device.host}:${device.port}${device.modelName != null ? " • ${device.modelName}" : ""}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: AppColors.textSecondary,
+            color: c.textSecondary,
           ),
         ),
-        trailing: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor:
-                isActive ? AppColors.buttonSurface : AppColors.accentCyan,
-            foregroundColor: isActive ? AppColors.textPrimary : Colors.black,
+        trailing: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: isActive ? c.control : c.accent,
+            foregroundColor: isActive ? c.textPrimary : c.onAccent,
+            minimumSize: const Size(0, AppSpacing.minTouchTarget),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadii.md),
             ),
           ),
           onPressed: () => _handleDeviceConnect(device),
-          child: Text(isActive ? 'Selected' : 'Connect'),
+          child: Text(
+            isActive ? 'Selected' : 'Connect',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildSavedDeviceCard(TvDevice device) {
+  Widget _buildSavedDeviceCard(IosCraftColors c, TvDevice device) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.buttonBorderSubtle),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: c.cardBorder),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        leading: const Icon(Icons.bookmark_outline_rounded,
-            color: AppColors.accentCyan),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: 2,
+        ),
+        leading: Icon(Icons.bookmark_outline_rounded, color: c.accent),
         title: Text(
           device.name,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 14,
-            color: AppColors.textPrimary,
+            color: c.textPrimary,
           ),
         ),
         subtitle: Text(
           device.host,
-          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 12, color: c.textMuted),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded,
-                  color: AppColors.textMuted, size: 20),
+              constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTouchTarget,
+                minHeight: AppSpacing.minTouchTarget,
+              ),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: c.danger,
+                size: 20,
+              ),
               tooltip: 'Forget TV',
               onPressed: () {
                 AppHaptics.lightImpact();
@@ -562,8 +652,11 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
               },
             ),
             IconButton(
-              icon: const Icon(Icons.arrow_forward_rounded,
-                  color: AppColors.accentCyan),
+              constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTouchTarget,
+                minHeight: AppSpacing.minTouchTarget,
+              ),
+              icon: Icon(Icons.arrow_forward_rounded, color: c.accent),
               tooltip: 'Connect',
               onPressed: () => _handleDeviceConnect(device),
             ),
@@ -573,48 +666,61 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
     );
   }
 
-  Widget _buildManualIpForm() {
+  InputDecoration _fieldDecoration(
+    IosCraftColors c, {
+    required String label,
+    String? hint,
+    Widget? prefixIcon,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: TextStyle(color: c.textSecondary),
+      hintText: hint,
+      hintStyle: TextStyle(color: c.textMuted),
+      prefixIcon: prefixIcon,
+      filled: true,
+      fillColor: c.inset,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        borderSide: BorderSide(color: c.cardBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        borderSide: BorderSide(color: c.cardBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        borderSide: BorderSide(color: c.accent, width: 1.5),
+      ),
+    );
+  }
+
+  Widget _buildManualIpForm(IosCraftColors c) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.buttonBorderSubtle),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: c.cardBorder),
       ),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // IP Input
             TextFormField(
               controller: _ipController,
               keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true, signed: false),
-              style: const TextStyle(color: AppColors.textPrimary),
-              cursorColor: AppColors.accentCyan,
-              decoration: InputDecoration(
-                labelText: 'TV IP Address',
-                labelStyle: const TextStyle(color: AppColors.textSecondary),
-                hintText: 'e.g. 192.168.1.100',
-                hintStyle: const TextStyle(color: AppColors.textMuted),
-                prefixIcon:
-                    const Icon(Icons.lan_rounded, color: AppColors.accentCyan),
-                filled: true,
-                fillColor: AppColors.buttonSurface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.buttonBorder),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.buttonBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide:
-                      const BorderSide(color: AppColors.accentCyan, width: 1.5),
-                ),
+                decimal: true,
+                signed: false,
+              ),
+              style: TextStyle(color: c.textPrimary),
+              cursorColor: c.accent,
+              decoration: _fieldDecoration(
+                c,
+                label: 'TV IP Address',
+                hint: 'e.g. 192.168.1.100',
+                prefixIcon: Icon(Icons.lan_rounded, color: c.accent),
               ),
               validator: (value) {
                 final trimmed = value?.trim() ?? '';
@@ -628,105 +734,62 @@ class _DiscoverySheetState extends State<DiscoverySheet> {
                 return null;
               },
             ),
-            const SizedBox(height: 12),
-
+            const SizedBox(height: AppSpacing.md),
             Row(
               children: [
-                // Port input
                 Expanded(
                   flex: 1,
                   child: TextFormField(
                     controller: _portController,
                     keyboardType: TextInputType.number,
-                    style: const TextStyle(color: AppColors.textPrimary),
-                    cursorColor: AppColors.accentCyan,
-                    decoration: InputDecoration(
-                      labelText: 'Port',
-                      labelStyle:
-                          const TextStyle(color: AppColors.textSecondary),
-                      filled: true,
-                      fillColor: AppColors.buttonSurface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: AppColors.buttonBorder),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: AppColors.buttonBorder),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                            color: AppColors.accentCyan, width: 1.5),
-                      ),
-                    ),
+                    style: TextStyle(color: c.textPrimary),
+                    cursorColor: c.accent,
+                    decoration: _fieldDecoration(c, label: 'Port'),
                   ),
                 ),
-                const SizedBox(width: 12),
-
-                // Nickname input (optional)
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   flex: 2,
                   child: TextFormField(
                     controller: _nameController,
-                    style: const TextStyle(color: AppColors.textPrimary),
-                    cursorColor: AppColors.accentCyan,
-                    decoration: InputDecoration(
-                      labelText: 'TV Name (Optional)',
-                      labelStyle:
-                          const TextStyle(color: AppColors.textSecondary),
-                      hintText: 'Living Room TV',
-                      hintStyle: const TextStyle(color: AppColors.textMuted),
-                      filled: true,
-                      fillColor: AppColors.buttonSurface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: AppColors.buttonBorder),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: AppColors.buttonBorder),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                            color: AppColors.accentCyan, width: 1.5),
-                      ),
+                    style: TextStyle(color: c.textPrimary),
+                    cursorColor: c.accent,
+                    decoration: _fieldDecoration(
+                      c,
+                      label: 'TV Name (Optional)',
+                      hint: 'Living Room TV',
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accentCyan,
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.accent,
+                foregroundColor: c.onAccent,
+                minimumSize: const Size(0, 48),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadii.md),
                 ),
               ),
               onPressed: _isConnecting ? null : _handleManualConnect,
               icon: _isConnecting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.black,
+                        color: c.onAccent,
                       ),
                     )
-                  : const Icon(Icons.link_rounded),
+                  : const Icon(Icons.link_rounded, size: 20),
               label: Text(
                 _isConnecting ? 'Connecting...' : 'Connect Manually',
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
               ),
             ),
           ],

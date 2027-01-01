@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../controllers/tv_remote_controller.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import 'remote_button.dart';
 
 /// Volume control suite featuring Volume Up, Volume Down, Mute toggle,
-/// and an interactive direct volume slider.
+/// and an interactive direct volume slider styled with iOS Control Center clarity.
 class VolumeControlsWidget extends StatelessWidget {
   const VolumeControlsWidget({
     super.key,
@@ -15,6 +16,8 @@ class VolumeControlsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.craftColors;
+
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
@@ -22,109 +25,106 @@ class VolumeControlsWidget extends StatelessWidget {
         final isMuted = controller.isMuted;
 
         return Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: AppColors.cardSurface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.buttonBorderSubtle),
+            color: c.surface,
+            borderRadius: BorderRadius.circular(AppRadii.xl),
+            border: Border.all(color: c.cardBorder),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Header row: Label + Mute status badge
+              // Header row: Label + tabular numeric / muted pill
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.volume_up_rounded,
-                          size: 18, color: AppColors.textSecondary),
-                      SizedBox(width: 8),
+                      Icon(
+                        isMuted
+                            ? Icons.volume_off_rounded
+                            : Icons.volume_up_rounded,
+                        size: 16,
+                        color: isMuted ? c.danger : c.textSecondary,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
                       Text(
                         'VOLUME',
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
-                          color: AppColors.textSecondary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.7,
+                          color: c.textSecondary,
                         ),
                       ),
                     ],
                   ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  AnimatedContainer(
+                    duration: AppMotion.duration(context, AppMotion.fast),
+                    curve: AppMotion.curve,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: isMuted
-                          ? AppColors.powerRed.withValues(alpha: 0.18)
-                          : AppColors.buttonSurface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isMuted
-                            ? AppColors.powerRed.withValues(alpha: 0.5)
-                            : AppColors.buttonBorder,
-                      ),
+                      color: isMuted ? c.dangerTint : c.accentTint,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
                     ),
                     child: Text(
                       isMuted ? 'MUTED' : '$volume%',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color:
-                            isMuted ? AppColors.powerRed : AppColors.accentCyan,
-                        letterSpacing: 0.5,
+                        fontWeight: FontWeight.w600,
+                        color: isMuted ? c.danger : c.accent,
+                        letterSpacing: 0.3,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
 
               // Buttons row: Volume Down (-), Mute Toggle, Volume Up (+)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  // Volume Down
                   RemoteButton(
                     icon: Icons.remove_rounded,
                     label: 'VOL -',
                     tooltip: 'Volume Down',
-                    size: 54,
+                    size: 52,
                     onPressed: controller.volumeDown,
                   ),
-
-                  // Mute toggle button
                   RemoteButton(
                     icon: isMuted
                         ? Icons.volume_off_rounded
                         : Icons.volume_mute_rounded,
                     label: isMuted ? 'MUTED' : 'MUTE',
                     tooltip: isMuted ? 'Unmute' : 'Mute Audio',
-                    size: 54,
+                    size: 52,
                     isActive: isMuted,
-                    activeColor: AppColors.powerRed,
+                    activeColor: c.danger,
                     onPressed: controller.toggleMute,
                   ),
-
-                  // Volume Up
                   RemoteButton(
                     icon: Icons.add_rounded,
                     label: 'VOL +',
                     tooltip: 'Volume Up',
-                    size: 54,
+                    size: 52,
                     onPressed: controller.volumeUp,
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.md),
 
               // Interactive volume slider
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.volume_mute_rounded,
-                    size: 20,
-                    color: AppColors.iconSecondary,
+                    size: 18,
+                    color: c.iconSecondary,
                   ),
                   Expanded(
                     child: Slider(
@@ -139,10 +139,10 @@ class VolumeControlsWidget extends StatelessWidget {
                       },
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.volume_up_rounded,
-                    size: 20,
-                    color: AppColors.iconSecondary,
+                    size: 18,
+                    color: c.iconSecondary,
                   ),
                 ],
               ),
