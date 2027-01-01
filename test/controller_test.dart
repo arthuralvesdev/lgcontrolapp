@@ -36,6 +36,8 @@ class _FakeWebOsClient extends WebOsClient {
   @override
   Future<void> connect(
     String host, {
+    int? port,
+    bool? isSecure,
     String? clientKey,
     String? mac,
     Duration? timeout,
