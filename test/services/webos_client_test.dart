@@ -560,4 +560,69 @@ void main() {
       client.dispose();
     });
   });
+
+  group('Pointer Socket Race & Resource Cleanup Tests', () {
+    test(
+        'Immediate concurrent sendButton calls after connect await shared pointer acquisition without StateError',
+        () async {
+      server.responseDelay = const Duration(milliseconds: 60);
+      await server.start(useTls: false);
+
+      final client = WebOsClient(
+        port: server.port,
+        isSecure: false,
+        autoReconnect: false,
+        defaultTimeout: const Duration(seconds: 3),
+      );
+
+      await client.connect('127.0.0.1');
+
+      // Immediately dispatch buttons without sleeping while background pointer acquisition is in flight
+      await Future.wait([
+        client.sendButton(RemoteButton.up),
+        client.sendButton(RemoteButton.down),
+      ]);
+
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(server.receivedButtons, containsAll(['UP', 'DOWN']));
+      final pointerRequests = server.receivedRequests.where((r) =>
+          r['uri'] ==
+          'ssap://com.webos.service.networkinput/getPointerInputSocket');
+      expect(pointerRequests.length, equals(1));
+
+      await client.disconnect();
+      client.dispose();
+    });
+
+    test('Disconnect closes active SSAP subscription streams cleanly',
+        () async {
+      await server.start(useTls: false);
+
+      final client = WebOsClient(
+        port: server.port,
+        isSecure: false,
+        autoReconnect: false,
+      );
+
+      await client.connect('127.0.0.1');
+
+      final subDone = Completer<void>();
+      final subscription = client
+          .subscribe('ssap://audio/getVolume')
+          .listen((_) {}, onDone: () {
+        if (!subDone.isCompleted) subDone.complete();
+      });
+
+      await client.disconnect();
+
+      await expectLater(
+        subDone.future.timeout(const Duration(seconds: 1)),
+        completes,
+      );
+
+      await subscription.cancel();
+      client.dispose();
+    });
+  });
 }
