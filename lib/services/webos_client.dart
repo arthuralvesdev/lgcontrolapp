@@ -33,8 +33,8 @@ class WebOsClient implements TvClient {
   // Active Connection State
   TvConnectionState _currentState = TvConnectionState.disconnected;
   String? _host;
-  final int _port;
-  final bool _isSecure;
+  int _port;
+  bool _isSecure;
   String? _mac;
   String? _clientKey;
   String? _storedCertFingerprint;
@@ -168,6 +168,8 @@ class WebOsClient implements TvClient {
   @override
   Future<void> connect(
     String host, {
+    int? port,
+    bool? isSecure,
     String? clientKey,
     String? mac,
     Duration? timeout,
@@ -177,6 +179,16 @@ class WebOsClient implements TvClient {
     _heartbeatTimer?.cancel();
 
     _host = host;
+    if (port != null) {
+      _port = port;
+    }
+    if (isSecure != null) {
+      _isSecure = isSecure;
+    } else if (port == WebOsConstants.defaultWsPort) {
+      _isSecure = false;
+    } else if (port == WebOsConstants.defaultWssPort) {
+      _isSecure = true;
+    }
     _mac = mac ?? _mac;
     _clientKey = clientKey ?? _clientKey;
 
@@ -356,7 +368,13 @@ class WebOsClient implements TvClient {
       _reconnectTimer = Timer(Duration(seconds: delaySeconds), () async {
         if (!_isManualDisconnect && _host != null) {
           try {
-            await connect(_host!, clientKey: _clientKey, mac: _mac);
+            await connect(
+              _host!,
+              port: _port,
+              isSecure: _isSecure,
+              clientKey: _clientKey,
+              mac: _mac,
+            );
           } catch (_) {
             // Keep retrying on failure
           }

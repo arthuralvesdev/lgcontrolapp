@@ -35,6 +35,8 @@ abstract class TvClient {
   /// handshake, which prompts the user on the TV screen.
   Future<void> connect(
     String host, {
+    int? port,
+    bool? isSecure,
     String? clientKey,
     String? mac,
     Duration timeout = const Duration(seconds: 90),

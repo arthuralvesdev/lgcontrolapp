@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lg_remote_control/client/webos_tv_client.dart';
 import 'package:lg_remote_control/models/remote_button.dart';
 import 'package:lg_remote_control/models/tv_connection_state.dart';
+import 'package:lg_remote_control/models/tv_device.dart';
+import 'package:lg_remote_control/services/device_storage.dart';
 import 'package:lg_remote_control/services/webos_client.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/mock_tv_server.dart';
-import 'dart:io';
 
 void main() {
   HttpOverrides.global = null;
@@ -417,6 +421,67 @@ void main() {
 
       await client.disconnect();
       client.dispose();
+    });
+  });
+
+  group('Custom Port & WebOsTvClient Port Forwarding Tests', () {
+    test(
+        'WebOsClient.connect honors custom port and isSecure override over default constructor port',
+        () async {
+      await server.start(useTls: false);
+
+      // Default constructor uses port 3001 and isSecure: true
+      final client = WebOsClient(
+        autoReconnect: false,
+        defaultTimeout: const Duration(seconds: 3),
+      );
+
+      await client.connect(
+        '127.0.0.1',
+        port: server.port,
+        isSecure: false,
+      );
+
+      expect(client.isConnected, isTrue);
+      expect(client.currentDevice?.port, equals(server.port));
+
+      await client.disconnect();
+      client.dispose();
+    });
+
+    test('WebOsTvClient.connect forwards device.port to WebOsClient', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = DeviceStorage(prefs: prefs);
+
+      await server.start(useTls: false);
+
+      // Construct WebOsClient with default port 3001 (different from server.port)
+      final rawClient = WebOsClient(
+        storage: storage,
+        isSecure: false,
+        autoReconnect: false,
+        defaultTimeout: const Duration(seconds: 3),
+      );
+      final tvClient = WebOsTvClient(
+        webOsClient: rawClient,
+        storage: storage,
+      );
+
+      await tvClient.connect(
+        TvDevice(
+          id: 'custom-port-tv',
+          name: 'Custom Port TV',
+          host: '127.0.0.1',
+          port: server.port,
+        ),
+      );
+
+      expect(rawClient.isConnected, isTrue);
+      expect(rawClient.currentDevice?.port, equals(server.port));
+
+      await tvClient.disconnect();
+      tvClient.dispose();
     });
   });
 }

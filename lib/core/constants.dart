@@ -2,6 +2,9 @@
 class WebOsConstants {
   WebOsConstants._();
 
+  /// Default insecure WebSocket port for legacy webOS TVs.
+  static const int defaultWsPort = 3000;
+
   /// Default secure WebSocket port for webOS 6.x.
   static const int defaultWssPort = 3001;
 

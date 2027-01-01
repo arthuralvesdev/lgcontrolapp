@@ -165,6 +165,8 @@ class MockTvClient implements TvClient {
   @override
   Future<void> connect(
     String host, {
+    int? port,
+    bool? isSecure,
     String? clientKey,
     String? mac,
     Duration timeout = const Duration(seconds: 90),
@@ -172,6 +174,7 @@ class MockTvClient implements TvClient {
     _setState(TvConnectionState.connecting);
     _currentDevice = DiscoveredTv(
       host: host,
+      port: port ?? 3001,
       mac: mac ?? '',
       name: 'Mock LG TV ($host)',
     );
